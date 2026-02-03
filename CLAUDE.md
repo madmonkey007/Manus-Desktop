@@ -2,6 +2,46 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+---
+
+## 🚨 重要：首先确认当前分支！
+
+**在开始任何工作前，请运行：**
+```powershell
+git branch --show-current
+git worktree list
+```
+
+### 📊 当前可用的分支（Worktree）
+
+| 分支 | 用途 | 切换命令 |
+|------|------|----------|
+| **master** | 主分支（稳定版）| 当前位置 ✓ |
+| **frontend** | 前端开发 | `.zcf\goto-worktree.bat frontend` |
+| **fix/bug-123** | Bug 修复 | `.zcf\goto-worktree.bat fix` |
+| **feature/add-new-tool** | 功能开发 | 使用 git 命令 |
+
+### 🎯 根据任务选择分支
+
+- **前端任务**（HTML/CSS/JS）→ 切换到 `frontend` 分支
+- **后端任务**（Python/Agent/Tool）→ 切换到 `backend` 分支（待创建）或留在 `master`
+- **Bug 修复** → 切换到 `fix` 分支
+- **稳定开发** → 留在 `master`
+
+### 🔄 快速切换分支
+```powershell
+# 查看所有分支
+.zcf\goto-worktree.bat list
+
+# 切换到前端分支
+.zcf\goto-worktree.bat frontend
+
+# 切换回主分支
+.zcf\goto-worktree.bat master
+```
+
+---
+
 ## 项目概述
 
 OpenManus 是一个通用的 AI Agent 框架，能够使用多种工具解决复杂任务。它支持通过规划工作流、浏览器自动化、代码执行等方式来完成用户需求。
