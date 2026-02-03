@@ -743,47 +743,60 @@ class LLM:
 
             content_accumulator = ""
             tool_calls_accumulator = []
+            chunk_count = 0
 
-            async for chunk in response:
-                if not chunk.choices:
-                    continue
+            try:
+                async for chunk in response:
+                    chunk_count += 1
+                    if not chunk.choices:
+                        continue
 
-                choice = chunk.choices[0]
-                delta = choice.delta
+                    choice = chunk.choices[0]
+                    delta = choice.delta
 
-                # Handle Content
-                if delta.content:
-                    content_accumulator += delta.content
-                    if on_token:
-                        on_token(delta.content)
+                    # Log finish_reason if present
+                    if hasattr(choice, 'finish_reason') and choice.finish_reason:
+                        logger.warning(f"[LLM] Chunk {chunk_count}: finish_reason={choice.finish_reason}")
 
-                # Handle Tool Calls
-                if delta.tool_calls:
-                    for tool_call_chunk in delta.tool_calls:
-                        index = tool_call_chunk.index
+                    # Handle Content
+                    if delta.content:
+                        content_accumulator += delta.content
+                        if on_token:
+                            on_token(delta.content)
 
-                        # Ensure list is long enough
-                        while len(tool_calls_accumulator) <= index:
-                            tool_calls_accumulator.append(
-                                {
-                                    "id": "",
-                                    "type": "function",
-                                    "function": {"name": "", "arguments": ""},
-                                }
-                            )
+                    # Handle Tool Calls
+                    if delta.tool_calls:
+                        for tool_call_chunk in delta.tool_calls:
+                            index = tool_call_chunk.index
 
-                        tc = tool_calls_accumulator[index]
+                            # Ensure list is long enough
+                            while len(tool_calls_accumulator) <= index:
+                                tool_calls_accumulator.append(
+                                    {
+                                        "id": "",
+                                        "type": "function",
+                                        "function": {"name": "", "arguments": ""},
+                                    }
+                                )
 
-                        if tool_call_chunk.id:
-                            tc["id"] += tool_call_chunk.id
+                            tc = tool_calls_accumulator[index]
 
-                        if tool_call_chunk.function:
-                            if tool_call_chunk.function.name:
-                                tc["function"]["name"] += tool_call_chunk.function.name
-                            if tool_call_chunk.function.arguments:
-                                tc["function"][
-                                    "arguments"
-                                ] += tool_call_chunk.function.arguments
+                            if tool_call_chunk.id:
+                                tc["id"] += tool_call_chunk.id
+
+                            if tool_call_chunk.function:
+                                if tool_call_chunk.function.name:
+                                    tc["function"]["name"] += tool_call_chunk.function.name
+                                if tool_call_chunk.function.arguments:
+                                    tc["function"][
+                                        "arguments"
+                                    ] += tool_call_chunk.function.arguments
+
+                logger.info(f"[LLM] Streaming completed: {chunk_count} chunks, content={len(content_accumulator)} chars")
+
+            except Exception as e:
+                logger.error(f"[LLM] Streaming error after {chunk_count} chunks: {type(e).__name__}: {e}")
+                raise
 
             # Reconstruct ChatCompletionMessage
             final_tool_calls = []
