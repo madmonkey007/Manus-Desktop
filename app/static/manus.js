@@ -372,20 +372,19 @@ function renderSidebar() {
 
   // Group sessions by date
   const groups = groupSessionsByDate(state.sessions)
-  const groupOrder = ['今天', '昨天', '本周', '更早']
 
-  groupOrder.forEach(groupName => {
-    const sessions = groups[groupName]
-    if (!sessions || sessions.length === 0) return
-
+  // 显示"全部任务"分组
+  const allSessions = state.sessions
+  if (allSessions.length > 0) {
     // Add group header
     const groupHeader = document.createElement('div')
     groupHeader.className = 'session-group-header'
-    groupHeader.textContent = groupName
+    groupHeader.textContent = '全部任务'
     list.appendChild(groupHeader)
+  }
 
-    // Add sessions in this group
-    sessions.forEach(s => {
+  // Add all sessions
+  allSessions.forEach(s => {
       const item = document.createElement('div')
       const isActive = s.id === state.activeId
       const status = getSessionStatus(s)
@@ -419,13 +418,6 @@ function renderSidebar() {
       timeDiv.textContent = formatTime(s.timestamp || (s.toolEvents && s.toolEvents[0]?.timestamp))
       metaDiv.appendChild(timeDiv)
 
-      // Status badge
-      const statusBadge = document.createElement('span')
-      statusBadge.className = 'session-item-status ' + status
-      const statusText = status === 'completed' ? '已完成' : status === 'running' ? '进行中' : '待处理'
-      statusBadge.textContent = statusText
-      metaDiv.appendChild(statusBadge)
-
       contentDiv.appendChild(metaDiv)
       item.appendChild(contentDiv)
 
@@ -433,57 +425,124 @@ function renderSidebar() {
       const actionsDiv = document.createElement('div')
       actionsDiv.className = 'session-item-actions'
 
-      // Pin button
-      if (!s.pinned) {
-        const pinBtn = document.createElement('button')
-        pinBtn.className = 'session-item-action'
-        pinBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">push_pin</span>'
-        pinBtn.title = '置顶'
-        pinBtn.onclick = (e) => {
-          e.stopPropagation()
-          s.pinned = true
-          renderSidebar()
-        }
-        actionsDiv.appendChild(pinBtn)
-      } else {
-        const unpinBtn = document.createElement('button')
-        unpinBtn.className = 'session-item-action'
-        unpinBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">push_pin</span>'
-        unpinBtn.title = '取消置顶'
-        unpinBtn.style.color = '#fbbf24'
-        unpinBtn.onclick = (e) => {
-          e.stopPropagation()
-          s.pinned = false
-          renderSidebar()
-        }
-        actionsDiv.appendChild(unpinBtn)
-      }
-
-      // Delete button
-      const deleteBtn = document.createElement('button')
-      deleteBtn.className = 'session-item-action delete'
-      deleteBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">delete</span>'
-      deleteBtn.title = '删除'
-      deleteBtn.onclick = (e) => {
-        e.stopPropagation()
-        if (confirm('确定要删除这条会话记录吗？')) {
-          state.sessions = state.sessions.filter(session => session.id !== s.id)
-          if (state.activeId === s.id) {
-            state.activeId = state.sessions.length > 0 ? state.sessions[0].id : null
-          }
-          saveSessions()
-          renderSidebar()
-          if (state.activeId) renderAll()
-        }
-      }
-      actionsDiv.appendChild(deleteBtn)
+      // More button (...)
+      const moreBtn = document.createElement('button')
+      moreBtn.className = 'session-item-action'
+      moreBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px">more_horiz</span>'
+      moreBtn.title = '更多操作'
+      actionsDiv.appendChild(moreBtn)
 
       item.appendChild(actionsDiv)
 
+      // Dropdown menu (append after actions but hidden)
+      const dropdown = document.createElement('div')
+      dropdown.className = 'session-item-dropdown'
+
+      // Pin/Unpin menu item
+      const pinItem = document.createElement('div')
+      pinItem.className = 'session-item-dropdown-item'
+      if (!s.pinned) {
+        pinItem.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px">push_pin</span><span>置顶</span>'
+        pinItem.onclick = (e) => {
+          e.stopPropagation()
+          s.pinned = true
+          dropdown.classList.remove('show')
+          renderSidebar()
+        }
+      } else {
+        pinItem.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px; color: #d97706">push_pin</span><span>取消置顶</span>'
+        pinItem.onclick = (e) => {
+          e.stopPropagation()
+          s.pinned = false
+          dropdown.classList.remove('show')
+          renderSidebar()
+        }
+      }
+      dropdown.appendChild(pinItem)
+
+      // Delete menu item
+      const deleteItem = document.createElement('div')
+      deleteItem.className = 'session-item-dropdown-item danger'
+      deleteItem.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px">delete</span><span>删除</span>'
+      deleteItem.onclick = (e) => {
+        e.stopPropagation()
+        dropdown.classList.remove('show')
+
+        // 使用自定义弹窗
+        const modal = el('#delete-confirm-modal')
+        const cancelBtn = el('#cancel-delete-btn')
+        const confirmBtn = el('#confirm-delete-btn')
+
+        if (modal) {
+          // 清除旧的事件监听器（通过克隆节点）
+          const newCancelBtn = cancelBtn.cloneNode(true)
+          const newConfirmBtn = confirmBtn.cloneNode(true)
+          cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn)
+          confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn)
+
+          modal.classList.remove('hidden')
+
+          // 关闭弹窗
+          const closeDialog = () => {
+            modal.classList.add('hidden')
+          }
+
+          // 取消按钮
+          newCancelBtn.addEventListener('click', () => {
+            closeDialog()
+          })
+
+          // 确认删除按钮
+          newConfirmBtn.addEventListener('click', () => {
+            state.sessions = state.sessions.filter(session => session.id !== s.id)
+            if (state.activeId === s.id) {
+              state.activeId = state.sessions.length > 0 ? state.sessions[0].id : null
+            }
+            save()
+            renderSidebar()
+            if (state.activeId) renderAll()
+            closeDialog()
+          })
+        }
+      }
+      dropdown.appendChild(deleteItem)
+
+      item.appendChild(dropdown)
+
+      // Toggle dropdown on more button click
+      moreBtn.onclick = (e) => {
+        e.stopPropagation()
+        // Close all other dropdowns and reset their z-index
+        document.querySelectorAll('.session-item-dropdown.show').forEach(d => {
+          if (d !== dropdown) {
+            d.classList.remove('show')
+            d.closest('.session-item').style.zIndex = '1'
+          }
+        })
+
+        const isShowing = dropdown.classList.toggle('show')
+        // Raise z-index when showing dropdown
+        item.style.zIndex = isShowing ? '100' : '1'
+      }
+
+      // Close dropdown when clicking outside
+      const closeDropdown = (e) => {
+        if (!item.contains(e.target)) {
+          dropdown.classList.remove('show')
+          item.style.zIndex = '1'
+        }
+      }
+      document.addEventListener('click', closeDropdown)
+
+      // Cleanup event listener when item is removed
+      item.addEventListener('DOMNodeRemoved', () => {
+        document.removeEventListener('click', closeDropdown)
+      })
+
       // Click to select session
       item.onclick = (e) => {
-        // Don't trigger if clicked on action buttons
-        if (e.target.closest('.session-item-action')) return
+        // Don't trigger if clicked on action buttons or dropdown
+        if (e.target.closest('.session-item-action') || e.target.closest('.session-item-dropdown')) return
 
         console.log('Clicked session:', s.id, 'Data:', s)
         state.activeId = s.id
@@ -493,7 +552,6 @@ function renderSidebar() {
 
       list.appendChild(item)
     })
-  })
 
   // If no sessions, show empty state
   if (state.sessions.length === 0) {
@@ -1615,20 +1673,167 @@ async function autoSaveResult(s) {
 }
 
 function bindUI() {
+  // 侧边栏收起/展开功能
+  const toggleBtn = el('#toggle-sidebar')  // 收起按钮
+  const expandBtn = el('#expand-sidebar')  // 展开按钮
+  const sidebarLogo = el('#sidebar-logo') // Logo
+  const sidebar = el('#sidebar')
+  const newTaskBtn = el('#new')            // 新建任务按钮
+  const historyBtn = el('#history-btn')    // 历史记录按钮
+  const profileBtn = el('#my-profile-btn') // 设置按钮
+  const profileAvatar = el('#profile-avatar') // 头像
+  const profileSettingsIcon = el('#profile-settings-icon') // 设置图标
+  const sessionList = el('.session-list')  // 会话列表
+
   // 收起侧边栏
-  const toggleBtn = el('#toggle-sidebar')
-  if (toggleBtn) {
-    toggleBtn.onclick = () => {
-      el('#sidebar').classList.add('collapsed')
+  if (toggleBtn && sidebar) {
+    console.log('绑定收起按钮事件')
+    toggleBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      console.log('点击收起按钮')
+
+      // 添加收起类名
+      sidebar.classList.add('collapsed')
+
+      // 设置宽度为 64px
+      sidebar.style.width = '64px'
+      sidebar.style.minWidth = '64px'
+      sidebar.style.maxWidth = '64px'
+
+      // 隐藏 logo 和收起按钮
+      if (sidebarLogo) sidebarLogo.style.display = 'none'
+      toggleBtn.style.display = 'none'
+
+      // 显示展开按钮
+      if (expandBtn) expandBtn.style.display = 'flex'
+
+      // 隐藏会话列表
+      if (sessionList) sessionList.style.display = 'none'
+
+      // 收起新建任务按钮为图标模式
+      if (newTaskBtn) {
+        newTaskBtn.style.padding = '12px'
+        newTaskBtn.style.margin = '8px'
+        newTaskBtn.style.minWidth = '48px'
+        newTaskBtn.style.justifyContent = 'center'
+        // 让外层容器也居中
+        const newTaskParent = newTaskBtn.parentElement
+        if (newTaskParent) {
+          newTaskParent.style.display = 'flex'
+          newTaskParent.style.justifyContent = 'center'
+        }
+        // 隐藏文字
+        const textSpan = newTaskBtn.querySelector('span:not(.material-symbols-outlined)')
+        if (textSpan) textSpan.style.display = 'none'
+      }
+
+      // 显示历史记录按钮
+      if (historyBtn) {
+        historyBtn.style.display = 'flex'
+      }
+
+      // 收起设置按钮为图标模式
+      if (profileBtn) {
+        profileBtn.style.padding = '12px'
+        profileBtn.style.margin = '8px'
+        profileBtn.style.marginTop = 'auto' // 推到底部
+        profileBtn.style.minWidth = '48px'
+        profileBtn.style.justifyContent = 'center'
+        // 让父容器也居中并推到底部
+        const profileParent = profileBtn.parentElement
+        if (profileParent) {
+          profileParent.style.display = 'flex'
+          profileParent.style.justifyContent = 'center'
+          profileParent.style.marginTop = 'auto'
+          profileParent.style.borderTop = 'none'
+          profileParent.style.padding = '0'
+        }
+        // 隐藏头像，显示设置图标
+        if (profileAvatar) profileAvatar.style.display = 'none'
+        if (profileSettingsIcon) profileSettingsIcon.style.display = 'flex'
+        // 隐藏文字
+        const flex1Div = profileBtn.querySelector('.flex-1')
+        if (flex1Div) flex1Div.style.display = 'none'
+      }
+
+      console.log('侧边栏已收起')
     }
+  } else {
+    console.error('未找到收起按钮 #toggle-sidebar 或侧边栏')
   }
 
   // 展开侧边栏
-  const openBtn = el('#open-sidebar')
-  if (openBtn) {
-    openBtn.onclick = () => {
-      el('#sidebar').classList.remove('collapsed')
+  if (expandBtn && sidebar) {
+    console.log('绑定展开按钮事件')
+    expandBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      console.log('点击展开按钮')
+
+      // 移除收起类名
+      sidebar.classList.remove('collapsed')
+
+      // 恢复宽度为 260px
+      sidebar.style.width = '260px'
+      sidebar.style.minWidth = '260px'
+      sidebar.style.maxWidth = '260px'
+
+      // 显示 logo 和收起按钮，隐藏展开按钮
+      if (sidebarLogo) sidebarLogo.style.display = 'flex'
+      toggleBtn.style.display = 'flex'
+      expandBtn.style.display = 'none'
+
+      // 显示会话列表
+      if (sessionList) sessionList.style.display = ''
+
+      // 恢复新建任务按钮
+      if (newTaskBtn) {
+        newTaskBtn.style.padding = ''
+        newTaskBtn.style.margin = ''
+        newTaskBtn.style.minWidth = ''
+        newTaskBtn.style.justifyContent = ''
+        // 恢复外层容器样式
+        const newTaskParent = newTaskBtn.parentElement
+        if (newTaskParent) {
+          newTaskParent.style.display = ''
+          newTaskParent.style.justifyContent = ''
+        }
+        const textSpan = newTaskBtn.querySelector('span:not(.material-symbols-outlined)')
+        if (textSpan) textSpan.style.display = ''
+      }
+
+      // 隐藏历史记录按钮
+      if (historyBtn) {
+        historyBtn.style.display = 'none'
+      }
+
+      // 恢复设置按钮
+      if (profileBtn) {
+        profileBtn.style.padding = ''
+        profileBtn.style.margin = ''
+        profileBtn.style.minWidth = ''
+        profileBtn.style.justifyContent = ''
+        // 恢复父容器样式
+        const profileParent = profileBtn.parentElement
+        if (profileParent) {
+          profileParent.style.display = ''
+          profileParent.style.justifyContent = ''
+          profileParent.style.marginTop = ''
+          profileParent.style.borderTop = ''
+          profileParent.style.padding = ''
+        }
+        // 显示头像，恢复设置图标位置
+        if (profileAvatar) profileAvatar.style.display = 'flex'
+        if (profileSettingsIcon) profileSettingsIcon.style.display = ''
+        const flex1Div = profileBtn.querySelector('.flex-1')
+        if (flex1Div) flex1Div.style.display = ''
+      }
+
+      console.log('侧边栏已展开')
     }
+  } else {
+    console.error('未找到展开按钮 #expand-sidebar 或侧边栏')
   }
 
   // Resizer Logic
@@ -1730,6 +1935,18 @@ function bindUI() {
   if (skillsSaveBtn) skillsSaveBtn.onclick = saveSkillsConfig
 
   el('#new').onclick = () => {
+    // 检查是否已存在空白任务（没有prompt或response的任务）
+    const existingEmptyTask = state.sessions.find(s =>
+      (!s.prompt || s.prompt === '') && (!s.response || s.response === '')
+    )
+    if (existingEmptyTask) {
+      // 切换到现有的空白任务
+      state.activeId = existingEmptyTask.id
+      save(); renderAll()
+      return
+    }
+
+    // 创建新的空白任务
     const id = uid()
     const sess = { id, title: '新任务', prompt: '', response: '', toolEvents: [], logs: [] }
     state.sessions.unshift(sess)
@@ -2133,10 +2350,14 @@ function bindUI() {
 }
 
 function init() {
+  console.log('=== Manus 初始化开始 ===')
   load()
   if (state.sessions.length) { state.activeId = state.sessions[0].id }
+  console.log('准备绑定 UI 事件...')
   bindUI()
+  console.log('准备渲染界面...')
   renderAll()
+  console.log('=== Manus 初始化完成 ===')
 }
 
 document.addEventListener('DOMContentLoaded', init)

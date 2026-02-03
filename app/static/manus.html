@@ -22,7 +22,7 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
 
     <!-- Custom Pro Styles -->
-    <link rel="stylesheet" href="/static/styles.css?v={css_v}" />
+    <link rel="stylesheet" href="./styles.css" />
 
     <!-- Marked.js for markdown parsing (with fallback) -->
     <script>
@@ -198,37 +198,58 @@
 
     <!-- [Sidebar] -->
     <aside id="sidebar"
-        class="w-[260px] flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark h-full transition-all duration-300">
-        <div class="h-14 flex items-center justify-between px-4">
-            <div class="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
+        class="w-[260px] flex-shrink--0 flex flex-col border-r border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark h-full transition-all duration-300 relative">
+        <!-- 展开按钮（收起时显示，绝对定位覆盖logo区域） -->
+        <button id="expand-sidebar" class="hidden absolute top-3.5 left-0 w-14 h-7 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 flex items-center justify-center z-50"
+            title="展开侧边栏">
+            <span class="material-symbols-outlined">right_panel_open</span>
+        </button>
+
+        <!-- 顶部栏 -->
+        <div class="h-14 flex items-center justify-between px-4 relative z-10">
+            <!-- Logo 和 标题 -->
+            <div id="sidebar-logo" class="flex items-center gap-2 font-bold text-gray-900 dark:text-white relative z-10">
                 <span class="material-symbols-outlined filled text-primary">auto_awesome</span>
                 <span>OpenManus</span>
             </div>
-            <button id="toggle-sidebar" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            <!-- 收起按钮 -->
+            <button id="toggle-sidebar" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 flex items-center justify-center relative z-20"
                 title="收起侧边栏">
                 <span class="material-symbols-outlined">left_panel_close</span>
             </button>
         </div>
+
         <div id="sidebar-content-area" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <!-- 新建任务按钮 -->
             <div class="px-3 mb-4">
                 <button id="new"
-                    class="w-full flex items-center gap-2 px-3 py-2 bg-white dark:bg-gray-800 border border-border-light dark:border-border-dark rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm">
+                    class="w-full flex items-center gap-2 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                     <span class="material-symbols-outlined text-[18px]">add_circle</span>
-                    新任务
+                    <span>新任务</span>
                 </button>
             </div>
+
+            <!-- 历史记录按钮（收起时显示，展开时也可在会话列表中看到） -->
+            <button id="history-btn" class="hidden w-full flex items-center justify-center p-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                title="历史记录">
+                <span class="material-symbols-outlined text-gray-400 dark:text-gray-300">history</span>
+            </button>
+
+            <!-- 会话列表 -->
             <div class="session-list flex-1 overflow-y-auto px-2 space-y-1 no-scrollbar"></div>
+
+            <!-- 设置按钮 -->
             <div class="p-4 border-t border-border-light dark:border-border-dark">
                 <button id="my-profile-btn"
                     class="w-full flex items-center gap-3 p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors cursor-pointer">
-                    <div
-                        class="w-9 h-9 rounded-full bg-gradient-to-tr from-primary to-purple-500 flex items-center justify-center text-white text-sm font-bold uppercase">
+                    <div id="profile-avatar"
+                        class="w-9 h-9 rounded-full bg-gradient-to-tr from-primary to-purple-500 flex items-center justify-center text-white text-sm font-bold uppercase flex-shrink-0">
                         M</div>
                     <div class="flex-1 min-w-0 text-left">
                         <div class="text-sm font-semibold truncate text-gray-900 dark:text-white">我的</div>
                         <div class="text-[10px] text-gray-500 uppercase tracking-tighter">设置</div>
                     </div>
-                    <span class="material-symbols-outlined text-gray-400 text-[18px]">settings</span>
+                    <span id="profile-settings-icon" class="material-symbols-outlined text-gray-400 text-[18px]">settings</span>
                 </button>
             </div>
         </div>
@@ -239,15 +260,6 @@
         <header
             class="h-14 flex items-center justify-between px-6 border-b border-border-light dark:border-border-dark bg-white/80 dark:bg-gray-900/80 backdrop-blur-md z-10">
             <div class="flex items-center gap-3">
-                <button id="open-sidebar" class="hidden text-gray-400 hover:text-primary transition-colors"
-                    title="展开侧边栏">
-                    <span class="material-symbols-outlined">side_navigation</span>
-                </button>
-                <!-- Compact New Task Button for Collapsed State -->
-                <button id="header-new-task" class="hidden text-gray-400 hover:text-primary transition-colors ml-1"
-                    title="新任务">
-                    <span class="material-symbols-outlined">add_circle</span>
-                </button>
                 <!-- Real Model Switcher -->
                 <div class="relative group">
                     <button
@@ -1209,7 +1221,7 @@
         </div>
     </div>
 
-    <script src="/static/manus.js?v={css_v}"></script>
+    <script src="./manus.js"></script>
 </body>
 
 </html>
