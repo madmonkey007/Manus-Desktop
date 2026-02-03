@@ -277,24 +277,235 @@ async function saveMemoryConfig() {
   }
 }
 
+// Helper function to format time
+function formatTime(timestamp) {
+  if (!timestamp) return ''
+  const now = new Date()
+  const time = new Date(timestamp)
+  const diff = now - time
+
+  // Less than 1 minute
+  if (diff < 60000) return '刚刚'
+
+  // Less than 1 hour
+  if (diff < 3600000) {
+    const mins = Math.floor(diff / 60000)
+    return `${mins}分钟前`
+  }
+
+  // Less than 1 day
+  if (diff < 86400000) {
+    const hours = Math.floor(diff / 3600000)
+    return `${hours}小时前`
+  }
+
+  // Less than 1 week
+  if (diff < 604800000) {
+    const days = Math.floor(diff / 86400000)
+    return `${days}天前`
+  }
+
+  // Format as date
+  return time.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+}
+
+// Helper function to get session status
+function getSessionStatus(session) {
+  if (!session || !session.toolEvents || session.toolEvents.length === 0) {
+    return 'pending'
+  }
+
+  const lastEvent = session.toolEvents[session.toolEvents.length - 1]
+  if (lastEvent.type === 'done' || lastEvent.type === 'step_complete') {
+    return 'completed'
+  }
+
+  return 'running'
+}
+
+// Helper function to get session icon
+// 使用统一的文档图标表示历史记录
+function getSessionIcon(session) {
+  return 'description' // 统一的文档图标
+}
+
+// Helper function to group sessions by date
+function groupSessionsByDate(sessions) {
+  const groups = {}
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const yesterday = today - 86400000
+  const thisWeek = today - 604800000
+
+  sessions.forEach(session => {
+    const sessionTime = session.timestamp || (session.toolEvents && session.toolEvents[0]?.timestamp)
+    if (!sessionTime) {
+      const groupName = '更早'
+      if (!groups[groupName]) groups[groupName] = []
+      groups[groupName].push(session)
+      return
+    }
+
+    const time = new Date(sessionTime).getTime()
+    let groupName
+
+    if (time >= today) {
+      groupName = '今天'
+    } else if (time >= yesterday) {
+      groupName = '昨天'
+    } else if (time >= thisWeek) {
+      groupName = '本周'
+    } else {
+      groupName = '更早'
+    }
+
+    if (!groups[groupName]) groups[groupName] = []
+    groups[groupName].push(session)
+  })
+
+  return groups
+}
+
 function renderSidebar() {
   const list = el('.session-list')
   list.innerHTML = ''
-  state.sessions.forEach(s => {
-    const item = document.createElement('div')
-    item.className = 'session-item' + (s.id === state.activeId ? ' active' : '')
-    // Wrap text in span for proper truncation
-    const span = document.createElement('span');
-    span.textContent = s.title || s.prompt?.slice(0, 32) || '未命名任务';
-    item.appendChild(span);
-    item.onclick = () => {
-      console.log('Clicked session:', s.id, 'Data:', s)
-      state.activeId = s.id
-      renderAll()
-      console.log('Active after render:', getActive())
-    }
-    list.appendChild(item)
+
+  // Group sessions by date
+  const groups = groupSessionsByDate(state.sessions)
+  const groupOrder = ['今天', '昨天', '本周', '更早']
+
+  groupOrder.forEach(groupName => {
+    const sessions = groups[groupName]
+    if (!sessions || sessions.length === 0) return
+
+    // Add group header
+    const groupHeader = document.createElement('div')
+    groupHeader.className = 'session-group-header'
+    groupHeader.textContent = groupName
+    list.appendChild(groupHeader)
+
+    // Add sessions in this group
+    sessions.forEach(s => {
+      const item = document.createElement('div')
+      const isActive = s.id === state.activeId
+      const status = getSessionStatus(s)
+      const icon = getSessionIcon(s)
+
+      item.className = 'session-item' + (isActive ? ' active' : '') + (s.pinned ? ' pinned' : '')
+
+      // Session icon
+      const iconDiv = document.createElement('div')
+      iconDiv.className = 'session-item-icon'
+      iconDiv.innerHTML = `<span class="material-symbols-outlined" style="font-size: 18px">${icon}</span>`
+      item.appendChild(iconDiv)
+
+      // Content container
+      const contentDiv = document.createElement('div')
+      contentDiv.className = 'session-item-content'
+
+      // Title
+      const titleDiv = document.createElement('div')
+      titleDiv.className = 'session-item-title'
+      titleDiv.textContent = s.title || s.prompt?.slice(0, 50) || '未命名任务'
+      contentDiv.appendChild(titleDiv)
+
+      // Meta information
+      const metaDiv = document.createElement('div')
+      metaDiv.className = 'session-item-meta'
+
+      // Time
+      const timeDiv = document.createElement('span')
+      timeDiv.className = 'session-item-time'
+      timeDiv.textContent = formatTime(s.timestamp || (s.toolEvents && s.toolEvents[0]?.timestamp))
+      metaDiv.appendChild(timeDiv)
+
+      // Status badge
+      const statusBadge = document.createElement('span')
+      statusBadge.className = 'session-item-status ' + status
+      const statusText = status === 'completed' ? '已完成' : status === 'running' ? '进行中' : '待处理'
+      statusBadge.textContent = statusText
+      metaDiv.appendChild(statusBadge)
+
+      contentDiv.appendChild(metaDiv)
+      item.appendChild(contentDiv)
+
+      // Actions (only show on hover)
+      const actionsDiv = document.createElement('div')
+      actionsDiv.className = 'session-item-actions'
+
+      // Pin button
+      if (!s.pinned) {
+        const pinBtn = document.createElement('button')
+        pinBtn.className = 'session-item-action'
+        pinBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">push_pin</span>'
+        pinBtn.title = '置顶'
+        pinBtn.onclick = (e) => {
+          e.stopPropagation()
+          s.pinned = true
+          renderSidebar()
+        }
+        actionsDiv.appendChild(pinBtn)
+      } else {
+        const unpinBtn = document.createElement('button')
+        unpinBtn.className = 'session-item-action'
+        unpinBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">push_pin</span>'
+        unpinBtn.title = '取消置顶'
+        unpinBtn.style.color = '#fbbf24'
+        unpinBtn.onclick = (e) => {
+          e.stopPropagation()
+          s.pinned = false
+          renderSidebar()
+        }
+        actionsDiv.appendChild(unpinBtn)
+      }
+
+      // Delete button
+      const deleteBtn = document.createElement('button')
+      deleteBtn.className = 'session-item-action delete'
+      deleteBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px">delete</span>'
+      deleteBtn.title = '删除'
+      deleteBtn.onclick = (e) => {
+        e.stopPropagation()
+        if (confirm('确定要删除这条会话记录吗？')) {
+          state.sessions = state.sessions.filter(session => session.id !== s.id)
+          if (state.activeId === s.id) {
+            state.activeId = state.sessions.length > 0 ? state.sessions[0].id : null
+          }
+          saveSessions()
+          renderSidebar()
+          if (state.activeId) renderAll()
+        }
+      }
+      actionsDiv.appendChild(deleteBtn)
+
+      item.appendChild(actionsDiv)
+
+      // Click to select session
+      item.onclick = (e) => {
+        // Don't trigger if clicked on action buttons
+        if (e.target.closest('.session-item-action')) return
+
+        console.log('Clicked session:', s.id, 'Data:', s)
+        state.activeId = s.id
+        renderAll()
+        console.log('Active after render:', getActive())
+      }
+
+      list.appendChild(item)
+    })
   })
+
+  // If no sessions, show empty state
+  if (state.sessions.length === 0) {
+    const emptyState = document.createElement('div')
+    emptyState.className = 'text-center py-8 px-4'
+    emptyState.innerHTML = `
+      <div class="material-symbols-outlined text-4xl text-gray-300 mb-2">history</div>
+      <p class="text-sm text-gray-400">暂无历史记录</p>
+      <p class="text-xs text-gray-300 mt-1">创建一个新任务开始吧</p>
+    `
+    list.appendChild(emptyState)
+  }
 }
 
 function getActive() {
@@ -1404,10 +1615,20 @@ async function autoSaveResult(s) {
 }
 
 function bindUI() {
-  // Sidebar toggle
-  el('#toggle-sidebar').onclick = () => {
-    el('#sidebar').classList.toggle('collapsed')
-    el('#toggle-sidebar').textContent = el('#sidebar').classList.contains('collapsed') ? '»' : '«'
+  // 收起侧边栏
+  const toggleBtn = el('#toggle-sidebar')
+  if (toggleBtn) {
+    toggleBtn.onclick = () => {
+      el('#sidebar').classList.add('collapsed')
+    }
+  }
+
+  // 展开侧边栏
+  const openBtn = el('#open-sidebar')
+  if (openBtn) {
+    openBtn.onclick = () => {
+      el('#sidebar').classList.remove('collapsed')
+    }
   }
 
   // Resizer Logic
