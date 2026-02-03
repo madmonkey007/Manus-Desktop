@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  manus:
+    build: .
+    ports:
+      - "8001:8001"
+      - "6080:6080"
+    environment:
+      # Use host.docker.internal to access services on the host machine if needed
+      - ONEAPI_BASE_URL=${ONEAPI_BASE_URL:-http://10.141.103.6:3000/v1}
+      - ONEAPI_API_KEY=${ONEAPI_API_KEY}
+    volumes:
+      - ./app:/app/OpenManus/app
+      - ./workspace:/app/OpenManus/workspace
+      - ./logs:/app/OpenManus/logs
+      - ./config:/app/OpenManus/config
+    # Add host.docker.internal mapping for Windows/Mac
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

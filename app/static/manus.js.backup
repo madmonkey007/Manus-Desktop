@@ -1,0 +1,821 @@
+const el = (sel, root = document) => root.querySelector(sel)
+const els = (sel, root = document) => Array.from(root.querySelectorAll(sel))
+
+const state = {
+  sessions: [],
+  activeId: null,
+  model: 'deepseek-chat',
+  useAgent: true,
+  autoSave: false
+}
+
+function uid() { return Math.random().toString(36).slice(2, 9) }
+function save() { localStorage.setItem('manus_sessions', JSON.stringify(state.sessions)) }
+function load() {
+  try { state.sessions = JSON.parse(localStorage.getItem('manus_sessions') || '[]') } catch { state.sessions = [] }
+  state.autoSave = localStorage.getItem('manus_autosave') === 'true'
+}
+
+function renderSidebar() {
+  const list = el('.session-list')
+  list.innerHTML = ''
+  state.sessions.forEach(s => {
+    const item = document.createElement('div')
+    item.className = 'session-item' + (s.id === state.activeId ? ' active' : '')
+    // Wrap text in span for proper truncation
+    const span = document.createElement('span');
+    span.textContent = s.title || s.prompt?.slice(0, 32) || '未命名任务';
+    item.appendChild(span);
+    item.onclick = () => { state.activeId = s.id; renderAll() }
+    list.appendChild(item)
+  })
+}
+
+function getActive() {
+  return state.sessions.find(s => s.id === state.activeId)
+}
+
+function processSteps(events) {
+  const steps = [];
+  let currentStep = null;
+
+  // Ensure we have at least one step if events exist
+  const ensureStep = (index = 1, total = '?') => {
+    if (!currentStep) {
+      currentStep = {
+        index, total,
+        status: 'running',
+        title: `Planning initial step...`,
+        items: []
+      };
+      steps.push(currentStep);
+    }
+  };
+
+  events.forEach(ev => {
+    if (ev.type === 'step') {
+      if (currentStep) currentStep.status = 'done';
+
+      // Default to empty title, will be filled by next thought/activate event
+      let stepTitle = "";
+
+      currentStep = {
+        index: ev.current,
+        total: ev.total,
+        status: 'running',
+        title: stepTitle,
+        items: []
+      };
+      steps.push(currentStep);
+    } else if (ev.type === 'thought') {
+      ensureStep();
+      currentStep.items.push({ type: 'thought', content: ev.content });
+
+      // Set title from thought content if empty
+      if (!currentStep.title) {
+        const match = ev.content.match(/我(将|会|要|正在)(.+?)[。，\n]/);
+        if (match && match[2]) {
+          currentStep.title = match[2].substring(0, 30) + (match[2].length > 30 ? '...' : '');
+        } else {
+          // Fallback if regex doesn't match
+          currentStep.title = ev.content.substring(0, 30) + (ev.content.length > 30 ? '...' : '');
+        }
+      }
+
+    } else if (ev.type === 'activate') {
+      ensureStep();
+      currentStep.items.push({
+        type: 'tool',
+        name: ev.tool,
+        args: '',
+        result: '',
+        done: false
+      });
+      // Set title from tool name if empty
+      if (!currentStep.title) {
+        currentStep.title = `执行工具：${ev.tool}`;
+      }
+    } else if (ev.type === 'args') {
+      if (currentStep) {
+        // Find last tool
+        const tools = currentStep.items.filter(i => i.type === 'tool');
+        if (tools.length) tools[tools.length - 1].args = ev.args;
+      }
+    } else if (ev.type === 'done') {
+      if (currentStep) {
+        const tools = currentStep.items.filter(i => i.type === 'tool');
+        if (tools.length) {
+          const tool = tools[tools.length - 1];
+          tool.result = ev.result;
+          tool.done = true;
+        }
+      }
+    }
+  });
+
+  return steps;
+}
+
+function renderResults() {
+  const s = getActive()
+  if (!s.expandedSteps) s.expandedSteps = new Set();
+
+  const convo = el('#chat-messages')
+  const tools = el('#tools')
+  const logs = el('#logs')
+
+  // Keep welcome message if no session
+  if (!s) {
+    convo.innerHTML = `
+      <div class="welcome-message">
+        <h2>你好，我是 Manus</h2>
+        <p>我可以帮你完成各种任务，从编写代码到搜索信息。</p>
+      </div>`
+    if (tools) tools.innerHTML = ''
+    if (logs) logs.innerHTML = ''
+    return
+  }
+
+  convo.innerHTML = ''
+  if (tools) tools.innerHTML = ''
+  if (logs) logs.innerHTML = ''
+
+  // Render user prompt
+  if (s.prompt) {
+    const m = document.createElement('div')
+    m.className = 'message user'
+
+    const content = document.createElement('div');
+    content.className = 'message-content';
+    content.textContent = s.prompt;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.innerHTML = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="12" fill="#222"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7" r="4" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+    m.appendChild(content);
+    m.appendChild(avatar); // Avatar on right for user
+    convo.appendChild(m)
+  }
+
+  // Render response
+  if (s.response) {
+    const m = document.createElement('div')
+    m.className = 'message assistant'
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.innerHTML = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="12" fill="#222"/><path d="M12 16v-4M12 8h.01" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.5"/></svg>`;
+
+    const content = document.createElement('div');
+    content.className = 'message-content';
+
+    // Ensure marked is available and use it for rendering markdown
+    if (typeof marked !== 'undefined') {
+      content.innerHTML = marked.parse(s.response);
+    } else {
+      // Fallback if marked is somehow missing
+      content.innerHTML = s.response.replace(/\n/g, '<br>');
+    }
+
+    m.appendChild(avatar); // Avatar on left for assistant
+    m.appendChild(content);
+    convo.appendChild(m)
+  }
+
+  // Render Process Flow (Steps)
+  if (s.toolEvents && s.toolEvents.length) {
+    const steps = processSteps(s.toolEvents);
+    if (steps.length > 0) {
+      const processWrapper = document.createElement('div');
+      processWrapper.className = 'process-wrapper';
+
+      // 1. Global/First Thought Block
+      // We take the first thought of the first step as the "Global Thinking Process"
+      let firstThought = "";
+      if (steps[0].items.length > 0 && steps[0].items[0].type === 'thought') {
+        firstThought = steps[0].items[0].content;
+      }
+
+      if (firstThought) {
+        const thoughtBlock = document.createElement('div');
+        thoughtBlock.className = 'thought-block';
+
+        const thoughtHeader = document.createElement('div');
+        thoughtHeader.className = 'thought-header';
+        // Use SVG for thinking icon (lightbulb style as requested) and wireframe toggle
+        thoughtHeader.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 6.75C13 4.14831 10.7836 2 8 2C5.2164 2 3 4.14831 3 6.75C3 8.22815 3.71089 9.55442 4.83789 10.4297C5.14832 10.6707 5.47707 10.9539 5.74219 11.3115L6.25195 12H9.74805L10.2578 11.3115C10.5229 10.9539 10.8517 10.6707 11.1621 10.4297C12.2891 9.55442 13 8.22815 13 6.75ZM14 6.75C14 8.56029 13.1275 10.1697 11.7754 11.2197C11.4899 11.4414 11.2458 11.6587 11.0615 11.9072L10.5518 12.5957C10.3631 12.8501 10.0648 13 9.74805 13H6.25195C5.93524 13 5.63686 12.8501 5.44824 12.5957L4.93848 11.9072C4.75423 11.6587 4.51014 11.4414 4.22461 11.2197C2.87253 10.1697 2 8.56029 2 6.75C2 3.5527 4.70847 1 8 1C11.2915 1 14 3.5527 14 6.75Z" fill="#1A1A1A"></path><path fill-rule="evenodd" clip-rule="evenodd" d="M11 6.5C11 5.91262 10.7013 5.28334 10.209 4.79102C9.71666 4.29869 9.08738 4 8.5 4C8.22386 4 8 3.77614 8 3.5C8 3.22386 8.22386 3 8.5 3C9.41262 3 10.2833 3.45131 10.916 4.08398C11.5487 4.71666 12 5.58738 12 6.5C12 6.77614 11.7761 7 11.5 7C11.2239 7 11 6.77614 11 6.5Z" fill="#1A1A1A"></path><path d="M9.5 14C9.77614 14 10 14.2239 10 14.5C10 14.7761 9.77614 15 9.5 15H6.5C6.22386 15 6 14.7761 6 14.5C6 14.2239 6.22386 14 6.5 14H9.5Z" fill="#1A1A1A"></path></svg>
+                <span>思考过程</span>
+            </div>
+            <div class="toggle-btn">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="${s.thinkingExpanded ? '18 15 12 9 6 15' : '6 9 12 15 18 9'}"></polyline>
+               </svg>
+            </div>`;
+
+        const thoughtContent = document.createElement('div');
+        thoughtContent.className = 'thought-content';
+        thoughtContent.textContent = firstThought;
+
+        if (s.thinkingExpanded) {
+          thoughtContent.classList.add('expanded');
+        }
+
+        thoughtHeader.onclick = () => {
+          s.thinkingExpanded = !s.thinkingExpanded;
+          console.log('thinkingExpanded', s.thinkingExpanded);
+          renderResults();
+        };
+
+        thoughtBlock.appendChild(thoughtHeader);
+        thoughtBlock.appendChild(thoughtContent);
+        processWrapper.appendChild(thoughtBlock);
+      }
+
+      // 2. Steps List
+      const stepsContainer = document.createElement('div');
+      stepsContainer.className = 'steps-container';
+
+      // Check if the last step is effectively done based on status
+      let lastStatus = 'running';
+
+      // Check explicit status events
+      if (s.logs && s.logs.some(l => l.includes('执行完成') || l.includes('Agent run completed') || l.includes('任务已完成'))) {
+        lastStatus = 'done';
+      }
+      // Check if we have a final response
+      if (s.response && s.response.length > 0) {
+        lastStatus = 'done';
+      }
+
+      // Heuristic: If connection closed but we have token usage stats, it's likely done
+      if (lastStatus !== 'done' && s.logs && s.logs.length > 0) {
+        const lastLog = s.logs[s.logs.length - 1];
+        // Check for token usage in the last few logs
+        const hasTokenUsage = s.logs.slice(-3).some(l => l.includes('Token usage:'));
+        const hasDisconnect = s.logs.some(l => l.includes('连接已断开'));
+
+        if (hasDisconnect || (hasTokenUsage && s.response)) {
+          lastStatus = 'done';
+        }
+      }
+
+      steps.forEach((step, idx) => {
+        const stepItem = document.createElement('div');
+        stepItem.className = 'step-item';
+
+        // Fix: Explicitly check for done status to ensure completion icon renders
+        // If a step has a result or next step exists, it's done.
+        let isStepDone = step.status === 'done';
+        if (idx < steps.length - 1) isStepDone = true;
+        else if (lastStatus === 'done') isStepDone = true;
+
+        // Additional check: if the step has items (tools/thoughts) and we are not in the last step, it's likely done.
+        if (idx < steps.length - 1 && step.items.length > 0) isStepDone = true;
+
+        // 3. Apply expanded class based on user's persistent Set
+        if (s.expandedSteps.has(idx)) {
+          stepItem.classList.add('expanded');
+        }
+
+        // SVG Icons (Dynamic based on state)
+        let iconHtml = '';
+        if (isStepDone) {
+          iconHtml = `<div class="icon-check-wrapper"><svg width="10" height="10" color="white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>`;
+          // Override title for the last completed step
+          if (idx === steps.length - 1 && lastStatus === 'done') {
+            step.title = "任务完成";
+          }
+        } else {
+          // Explicitly ensure loading icon is rendered for running steps
+          iconHtml = `<div class="icon-loading"></div>`;
+        }
+
+        const stepHeader = document.createElement('div');
+        stepHeader.className = 'step-header';
+        stepHeader.innerHTML = `
+                <div class="step-status">${iconHtml}</div>
+                <div class="step-title">${step.title}</div>
+                <div class="toggle-btn">
+                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="${s.expandedSteps.has(idx) ? '18 15 12 9 6 15' : '6 9 12 15 18 9'}"></polyline>
+                   </svg>
+                </div>
+            `;
+
+        const stepBody = document.createElement('div');
+        stepBody.className = 'step-body';
+
+        // Render items inside step
+        step.items.forEach((item, i) => {
+          // Skip the very first thought if we showed it in the global block
+          if (idx === 0 && i === 0 && item.type === 'thought') return;
+
+          if (item.type === 'thought') {
+            const div = document.createElement('div');
+            div.className = 'step-thought';
+            // Use innerHTML to include icon and text structure
+            div.innerHTML = `
+                <div style="display:flex;gap:10px;align-items:flex-start">
+                    <svg style="width:14px;height:14px;color:#888;flex-shrink:0;margin-top:2px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z"></path><path d="M9 21h6"></path></svg>
+                    <span>${item.content}</span>
+                </div>
+            `;
+            stepBody.appendChild(div);
+          } else if (item.type === 'tool') {
+            const toolDiv = document.createElement('div');
+            toolDiv.className = 'step-tool';
+
+            const th = document.createElement('div');
+            th.className = 'step-tool-header';
+            // Use SVG for tool icon
+            th.innerHTML = `
+                <div style="display:flex;align-items:center;gap:6px">
+                    <svg style="width:14px;height:14px;color:#666" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+                    <span>${item.name}</span>
+                </div>`;
+            toolDiv.appendChild(th);
+
+            if (item.args) {
+              const argsDiv = document.createElement('div');
+              argsDiv.className = 'step-tool-content';
+              argsDiv.textContent = `Args: ${item.args}`;
+              toolDiv.appendChild(argsDiv);
+            }
+
+            if (item.result) {
+              const resDiv = document.createElement('div');
+              resDiv.className = 'step-tool-content';
+              resDiv.style.borderTop = '1px solid #eee';
+
+              let content = item.result;
+              // Clean up result (same logic as before)
+              if (content.startsWith("Observed output of cmd")) {
+                const parts = content.split('executed:\n');
+                if (parts.length > 1) content = parts.slice(1).join('executed:\n').trim();
+              }
+              if (content.includes("Here's the result of running `cat -n`")) {
+                const lines = content.split('\n');
+                const startIndex = lines.findIndex(l => l.includes("Here's the result of running `cat -n`"));
+                if (startIndex !== -1 && startIndex < lines.length - 1) {
+                  content = lines.slice(startIndex + 1).join('\n').trim();
+                }
+              }
+
+              resDiv.textContent = `Result:\n${content}`;
+              toolDiv.appendChild(resDiv);
+
+              // File link logic
+              if (item.result.includes('File created successfully at:')) {
+                const match = item.result.match(/File created successfully at:\s*(.+)/);
+                if (match && match[1]) {
+                  const fullPath = match[1].trim();
+                  let displayPath = fullPath.split(/[/\\]/).pop();
+                  if (fullPath.includes('workspace')) {
+                    const parts = fullPath.split('workspace');
+                    if (parts.length > 1) displayPath = parts[1].replace(/^[/\\]/, '');
+                  }
+                  const link = document.createElement('div');
+                  link.style.cssText = 'padding:8px;background:#e6fffa;color:#2c7a7b;font-size:11px;cursor:pointer;border-top:1px solid #b2f5ea';
+                  link.innerHTML = `📄 Generated: ${displayPath}`;
+                  link.onclick = () => {
+                    const editorPanel = document.querySelector('#panel-editor');
+                    if (editorPanel && !editorPanel.classList.contains('expanded')) editorPanel.querySelector('.toggle').click();
+                    document.querySelector('#file-path').value = displayPath;
+                    document.querySelector('#file-load').click();
+                  };
+                  toolDiv.appendChild(link);
+                }
+              }
+            }
+            stepBody.appendChild(toolDiv);
+          }
+        });
+
+        // Toggle logic
+        stepHeader.onclick = () => {
+          if (s.expandedSteps.has(idx)) {
+            s.expandedSteps.delete(idx);
+          } else {
+            s.expandedSteps.add(idx);
+          }
+          console.log('expandedSteps', Array.from(s.expandedSteps));
+          renderResults();
+        };
+
+        stepItem.appendChild(stepHeader);
+        stepItem.appendChild(stepBody);
+        stepsContainer.appendChild(stepItem);
+      });
+
+      // Clear previous process wrapper if exists to avoid duplication
+      const existingProcess = convo.querySelector('.process-wrapper');
+      if (existingProcess) {
+        existingProcess.remove();
+      }
+
+      processWrapper.appendChild(stepsContainer);
+      // Insert process wrapper BEFORE the assistant message (response)
+      const assistantMsg = convo.querySelector('.message.assistant');
+      if (assistantMsg) {
+        convo.insertBefore(processWrapper, assistantMsg);
+      } else {
+        convo.appendChild(processWrapper);
+      }
+    }
+  }
+
+  // Auto scroll chat
+  if (convo) {
+    convo.scrollTop = convo.scrollHeight
+  }
+
+  // Render tools in sidebar (keep existing logic)
+  if (tools) {
+    (s.toolEvents || []).forEach(ev => {
+      const card = document.createElement('div')
+      card.className = 'tool-event'
+      const name = document.createElement('div')
+      name.className = 'name'
+      if (ev.type === 'activate') { name.textContent = `激活工具：${ev.tool}` }
+      if (ev.type === 'args') { name.textContent = '工具入参' }
+      if (ev.type === 'done') { name.textContent = `工具完成：${ev.tool}` }
+      card.appendChild(name)
+      if (ev.args) {
+        const pre = document.createElement('div')
+        pre.className = 'args'
+        pre.textContent = ev.args
+        card.appendChild(pre)
+      }
+      if (ev.result) {
+        const pre = document.createElement('div')
+        pre.className = 'result'
+        pre.textContent = ev.result
+        card.appendChild(pre)
+      }
+      tools.appendChild(card)
+    })
+  }
+
+  // Render logs
+  if (logs && s.logs && s.logs.length) {
+    logs.textContent = s.logs.join('\n')
+    // Auto scroll logs
+    const panelContent = logs.parentElement
+    if (panelContent) panelContent.scrollTop = panelContent.scrollHeight
+  }
+}
+
+function renderAll() { renderSidebar(); renderResults() }
+
+async function callChat(prompt) {
+  const body = {
+    model: state.model,
+    messages: [{ role: 'user', content: prompt }],
+    max_tokens: 512,
+    temperature: 0
+  }
+  const res = await fetch('/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+  const data = await res.json()
+  if (data.choices && data.choices[0] && data.choices[0].message) {
+    return data.choices[0].message.content
+  }
+  return JSON.stringify(data)
+}
+
+async function callManus(prompt) {
+  const res = await fetch('/manus/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt })
+  })
+  const data = await res.json()
+  return data
+}
+
+async function autoSaveResult(s) {
+  if (state.autoSave && s.response) {
+    const filename = `output_${Date.now()}.md`
+    await fetch('/fs/write', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: filename, content: s.response })
+    })
+    s.logs.push(`\n[自动保存] 已保存结果到 ${filename}`)
+    renderResults()
+  }
+}
+
+function bindUI() {
+  // Sidebar toggle
+  el('#toggle-sidebar').onclick = () => {
+    el('#sidebar').classList.toggle('collapsed')
+    el('#toggle-sidebar').textContent = el('#sidebar').classList.contains('collapsed') ? '»' : '«'
+  }
+
+  // Resizer Logic
+  const resizer = el('#resizer');
+  const infoColumn = el('#info-column');
+  let isResizing = false;
+
+  if (resizer) {
+    resizer.onmousedown = (e) => {
+      e.preventDefault();
+      isResizing = true;
+      resizer.classList.add('resizing');
+      document.body.style.cursor = 'col-resize';
+    };
+
+    document.onmousemove = (e) => {
+      if (!isResizing) return;
+      const rightEdge = document.body.clientWidth;
+      const newWidth = rightEdge - e.clientX;
+      // Min 300px, Max 90% of screen
+      if (newWidth > 300 && newWidth < rightEdge * 0.9) {
+        infoColumn.style.width = newWidth + 'px';
+      }
+    };
+
+    document.onmouseup = () => {
+      if (isResizing) {
+        isResizing = false;
+        resizer.classList.remove('resizing');
+        document.body.style.cursor = 'default';
+      }
+    };
+  }
+
+  // Tab Switching Logic
+  els('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      // Remove active class from all tabs
+      els('.tab-btn').forEach(b => b.classList.remove('active'));
+      els('.tab-pane').forEach(p => p.classList.remove('active'));
+
+      // Add active class to clicked tab
+      btn.classList.add('active');
+      const tabId = btn.getAttribute('data-tab');
+      const pane = el(`#tab-${tabId}`);
+      if (pane) pane.classList.add('active');
+    };
+  });
+
+  // VNC Toggle Logic
+  const btnVNC = el('#vnc-connect');
+  if (btnVNC) {
+    btnVNC.onclick = () => {
+      const vncFrame = el('#vnc-frame');
+      const previewFrame = el('#preview-frame');
+      const btn = el('#vnc-connect');
+
+      if (vncFrame.style.display === 'none') {
+        vncFrame.style.display = 'block';
+        previewFrame.style.display = 'none';
+        btn.classList.add('active'); // Maybe style this later
+        btn.textContent = 'Web';
+        // Ensure VNC iframe has correct src (reload to connect if needed)
+        if (!vncFrame.src || vncFrame.src === 'about:blank') {
+          vncFrame.src = 'http://localhost:6080/vnc.html?autoconnect=true&resize=scale';
+        }
+      } else {
+        vncFrame.style.display = 'none';
+        previewFrame.style.display = 'block';
+        btn.classList.remove('active');
+        btn.textContent = 'VNC';
+      }
+    };
+  }
+
+  el('#new').onclick = () => {
+    const id = uid()
+    const sess = { id, title: '新任务', prompt: '', response: '', toolEvents: [], logs: [] }
+    state.sessions.unshift(sess)
+    state.activeId = id
+    save(); renderAll()
+  }
+
+  // Initial fetch models
+  (async () => {
+    try {
+      const r = await fetch('/models');
+      const data = await r.json();
+      // Wait for DOM
+      if (document.readyState === 'loading') {
+        await new Promise(r => document.addEventListener('DOMContentLoaded', r));
+      }
+      const sel = el('#model');
+      if (sel && data && data.data) {
+        sel.innerHTML = '';
+        data.data.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.id;
+          opt.selected = m.id === state.model;
+          sel.appendChild(opt);
+        });
+        // If current model not in list, add it
+        if (!data.data.find(m => m.id === state.model)) {
+          const opt = document.createElement('option');
+          opt.value = state.model;
+          opt.textContent = state.model;
+          opt.selected = true;
+          sel.appendChild(opt);
+        }
+      }
+    } catch (e) { console.error('Failed to fetch models', e) }
+  })();
+
+  const runTask = async (mode) => {
+    const prompt = el('#prompt').value.trim()
+    if (!prompt) return
+
+    // Create new session if current is empty or has response
+    let s = getActive()
+    if (!s || s.response || s.prompt) {
+      const id = uid()
+      s = { id, title: prompt.slice(0, 32), prompt, response: '', toolEvents: [], logs: [] }
+      state.sessions.unshift(s)
+      state.activeId = id
+    } else {
+      s.prompt = prompt
+      s.title = prompt.slice(0, 32)
+    }
+
+    // Clear input
+    el('#prompt').value = ''
+    save(); renderAll()
+
+    const btnSend = el('#runStream')
+    // Set running state
+    if (btnSend) {
+      btnSend.classList.add('stop')
+      btnSend.title = "停止生成"
+      // Update onclick to stop
+      btnSend.onclick = () => stopTask()
+    }
+
+    // Define stop handler
+    window._currentES = null;
+    const stopTask = () => {
+      if (window._currentES) {
+        window._currentES.close();
+        window._currentES = null;
+        s.logs.push('\n[用户中断]');
+        renderResults();
+      }
+      resetButton();
+    }
+
+    const resetButton = () => {
+      if (btnSend) {
+        btnSend.classList.remove('stop');
+        btnSend.title = "发送";
+        btnSend.disabled = false;
+        btnSend.onclick = () => runTask('stream');
+      }
+    }
+
+    try {
+      // Always use stream mode as default
+      const useStream = true
+
+      if (useStream) {
+        s.logs = ['正在流式运行...']; renderResults()
+        const es = new EventSource(`/manus/run_sse?prompt=${encodeURIComponent(prompt)}`)
+        window._currentES = es;
+
+        es.onmessage = (e) => {
+          try {
+            const data = JSON.parse(e.data)
+            if (data.type === 'tool_event') {
+              // Extract payload if it exists (new format), otherwise use data itself (fallback)
+              const event = data.payload || data;
+              s.toolEvents.push(event); renderResults()
+
+              if (event.result && event.result.includes('Navigated to ')) {
+                const url = event.result.split('Navigated to ')[1].trim()
+                const prevFrame = el('#preview-frame');
+                const prevUrl = el('#preview-url');
+                if (prevFrame) prevFrame.src = url
+                if (prevUrl) prevUrl.value = url
+              }
+            } else if (data.type === 'status') {
+              if (data.value === 'starting') { s.logs.push('已连接，开始执行...'); renderResults() }
+              if (data.value === 'done') {
+                s.logs.push('执行完成');
+                if (!s.response) {
+                  const lastLogs = s.logs.slice(-5).join('\n');
+                  if (lastLogs.length > 0) {
+                    s.response = "任务已完成。详细过程和结果请查看右侧日志面板。"
+                  }
+                }
+                es.close();
+                resetButton();
+                autoSaveResult(s)
+                renderResults()
+              }
+            } else if (data.type === 'error') {
+              s.logs.push(`错误：${data.message}`); renderResults(); es.close()
+              resetButton();
+            } else if (data.type === 'log') {
+              s.logs.push(data.text)
+              renderResults()
+            } else if (data.type === 'navigate') {
+              const prevFrame = el('#preview-frame');
+              const prevUrl = el('#preview-url');
+              if (prevFrame) prevFrame.src = data.url
+              if (prevUrl) prevUrl.value = data.url
+            } else if (data.type === 'answer') {
+              if (!s.response) {
+                s.response = data.text
+                renderResults()
+              }
+            } else if (data.type === 'answer_chunk') {
+              s.response += data.text
+              if (!s._renderPending) {
+                s._renderPending = true
+                requestAnimationFrame(() => {
+                  renderResults()
+                  s._renderPending = false
+                })
+              }
+            }
+          } catch (_) { }
+        }
+
+        es.onerror = async () => {
+          es.close()
+          // Only show error if not manually stopped (heuristic: check if logs end with interrupt)
+          if (!s.logs.length || !s.logs[s.logs.length - 1].includes('用户中断')) {
+            // Check if we have a response and the task seems effectively done (optional heuristic)
+            s.logs.push('⚠️ 连接已断开，但任务可能已在后台完成。请检查文件或重试。')
+          }
+          renderResults()
+          resetButton();
+        }
+      }
+      save()
+    } catch (e) {
+      console.error(e)
+      resetButton();
+    }
+  }
+
+  // Bind click
+  const btnSend = el('#runStream')
+  if (btnSend) btnSend.onclick = () => runTask('stream')
+
+  // Bind keys
+  el('#prompt').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault() // Prevent newline
+      // Check if button is in stop mode (running)
+      if (btnSend && btnSend.classList.contains('stop')) {
+        // Maybe do nothing or stop? User usually expects Enter to send.
+        // If running, Enter probably shouldn't trigger new run or stop.
+        return;
+      }
+      runTask('stream')
+    }
+  }
+
+  el('#preview-go').onclick = () => {
+    const url = el('#preview-url').value.trim()
+    if (url) el('#preview-frame').src = url
+  }
+  el('#file-load').onclick = async () => {
+    const path = el('#file-path').value.trim()
+    if (!path) return
+    const res = await fetch(`/fs/view?path=${encodeURIComponent(path)}`)
+    const data = await res.json()
+    if (data.content !== undefined) el('#file-content').value = data.content
+  }
+  el('#file-save').onclick = async () => {
+    const path = el('#file-path').value.trim()
+    const content = el('#file-content').value
+    if (!path) return
+    await fetch('/fs/write', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, content }) })
+  }
+  el('#mode-agent').onchange = e => { state.useAgent = e.target.checked }
+  el('#model').onchange = e => { state.model = e.target.value.trim() }
+  el('#auto-save').onchange = e => {
+    state.autoSave = e.target.checked
+    localStorage.setItem('manus_autosave', state.autoSave)
+  }
+
+  // Set initial auto-save state
+  el('#auto-save').checked = state.autoSave
+}
+
+function init() {
+  load()
+  if (state.sessions.length) { state.activeId = state.sessions[0].id }
+  bindUI()
+  renderAll()
+}
+
+document.addEventListener('DOMContentLoaded', init)

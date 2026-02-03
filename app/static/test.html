@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Page</title>
+</head>
+<body>
+    <h1>JavaScript Test</h1>
+    <p>If you see this, HTML is loading.</p>
+
+    <script>
+        console.log('[TEST] Inline JavaScript is working!');
+    </script>
+
+    <script src="/static/manus.js"></script>
+
+    <script>
+        console.log('[TEST] manus.js should be loaded now');
+        console.log('[TEST] el function exists:', typeof el !== 'undefined');
+    </script>
+</body>
+</html>

@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - OpenManus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Symbols+Outlined" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .dark .glass-card {
+            background: rgba(17, 24, 39, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        input:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <!-- Logo & Title -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4">
+                <span class="material-symbols-outlined text-4xl text-purple-600">auto_awesome</span>
+            </div>
+            <h1 class="text-3xl font-bold text-white mb-2">OpenManus</h1>
+            <p class="text-white/80">AI 驱动的全能助手</p>
+        </div>
+
+        <!-- Login Card -->
+        <div class="glass-card rounded-3xl shadow-2xl overflow-hidden">
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200">
+                <button id="tab-login" class="flex-1 py-4 text-sm font-semibold tab-active transition-all" onclick="switchTab('login')">
+                    登录
+                </button>
+                <button id="tab-register" class="flex-1 py-4 text-sm font-semibold text-gray-600 hover:text-gray-900 transition-all" onclick="switchTab('register')">
+                    注册
+                </button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="form-login" class="p-8">
+                <form id="login-form" class="space-y-4">
+                    <!-- Login Method Toggle -->
+                    <div class="flex gap-2 mb-4">
+                        <button type="button" id="login-code-tab" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all" onclick="switchLoginMethod('code')">
+                            验证码登录
+                        </button>
+                        <button type="button" id="login-password-tab" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all" onclick="switchLoginMethod('password')">
+                            密码登录
+                        </button>
+                    </div>
+
+                    <!-- Email/Phone Input -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">邮箱或手机号</label>
+                        <input type="text" id="login-identifier" required class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入邮箱或手机号">
+                    </div>
+
+                    <!-- Code Login: Verification Code -->
+                    <div id="login-code-fields">
+                        <div class="flex gap-2">
+                            <input type="text" id="login-code" required class="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入验证码">
+                            <button type="button" id="login-send-code" class="px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium whitespace-nowrap" onclick="sendCode('login')">
+                                发送验证码
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Password Login: Password -->
+                    <div id="login-password-fields" class="hidden">
+                        <input type="password" id="login-password" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入密码">
+                    </div>
+
+                    <!-- Remember & Forgot -->
+                    <div class="flex items-center justify-between text-sm">
+                        <label class="flex items-center gap-2 text-gray-600">
+                            <input type="checkbox" id="remember-me" class="w-4 h-4 text-purple-600 rounded">
+                            <span>记住我</span>
+                        </label>
+                        <a href="#" class="text-purple-600 hover:text-purple-700 font-medium">忘记密码？</a>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white rounded-xl text-sm font-semibold shadow-lg transition-all">
+                        登录
+                    </button>
+                </form>
+
+                <!-- Divider -->
+                <div class="relative my-6">
+                    <div class="absolute inset-0 flex items-center">
+                        <div class="w-full border-t border-gray-200"></div>
+                    </div>
+                    <div class="relative flex justify-center text-sm">
+                        <span class="px-2 bg-white text-gray-500">或</span>
+                    </div>
+                </div>
+
+                <!-- Social Login (Optional) -->
+                <div class="text-center">
+                    <p class="text-sm text-gray-500 mb-4">使用第三方账号登录</p>
+                    <div class="flex justify-center gap-4">
+                        <button class="w-12 h-12 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white transition-colors">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8.691 2.188C3.891 2.188 0 5.167 0 12c0 6.833 3.891 9.812 8.691 9.812 2.531 0 4.784-.734 6.555-1.968a9.313 9.313 0 0 0 1.644-1.406C13.588 15.578 12 11.833 12 12c0-.422-.027-.828-.08-1.223-.114-1.922-3.195-5.375-7.229-9.229zm6.548 2.522a7.543 7.543 0 0 1-5.174-2.083C7.07 6.633 9.219 9.188 12 12c2.781-2.812 4.93-5.367 5.935-7.29z"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Register Form -->
+            <div id="form-register" class="p-8 hidden">
+                <form id="register-form" class="space-y-4">
+                    <!-- Email/Phone Toggle -->
+                    <div class="flex gap-2 mb-4">
+                        <button type="button" id="register-email-tab" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all" onclick="switchRegisterMethod('email')">
+                            邮箱注册
+                        </button>
+                        <button type="button" id="register-phone-tab" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all" onclick="switchRegisterMethod('phone')">
+                            手机注册
+                        </button>
+                    </div>
+
+                    <!-- Email Register -->
+                    <div id="register-email-fields">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">邮箱</label>
+                            <input type="email" id="register-email" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入邮箱">
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="register-email-code" required class="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入验证码">
+                            <button type="button" id="register-email-send-code" class="px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium whitespace-nowrap" onclick="sendCode('register-email')">
+                                发送验证码
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Phone Register -->
+                    <div id="register-phone-fields" class="hidden">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">手机号</label>
+                            <input type="tel" id="register-phone" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入手机号">
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="register-phone-code" required class="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入验证码">
+                            <button type="button" id="register-phone-send-code" class="px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium whitespace-nowrap" onclick="sendCode('register-phone')">
+                                发送验证码
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Password -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                        <input type="password" id="register-password" required class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请输入密码（至少6位）">
+                    </div>
+
+                    <!-- Confirm Password -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">确认密码</label>
+                        <input type="password" id="register-password-confirm" required class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="请再次输入密码">
+                    </div>
+
+                    <!-- Terms -->
+                    <div class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" id="agree-terms" required class="w-4 h-4 text-purple-600 rounded mt-0.5">
+                        <label for="agree-terms" class="text-gray-600">
+                            我同意<a href="#" class="text-purple-600 hover:text-purple-700">服务条款</a>和<a href="#" class="text-purple-600 hover:text-purple-700">隐私政策</a>
+                        </label>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white rounded-xl text-sm font-semibold shadow-lg transition-all">
+                        注册
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <p class="text-center text-white/60 text-sm mt-6">
+            © 2024 OpenManus. All rights reserved.
+        </p>
+    </div>
+
+    <script>
+        let currentTab = 'login';
+        let loginMethod = 'code';
+        let registerMethod = 'email';
+
+        function switchTab(tab) {
+            currentTab = tab;
+
+            // Update tab buttons
+            document.getElementById('tab-login').className = tab === 'login'
+                ? 'flex-1 py-4 text-sm font-semibold tab-active transition-all'
+                : 'flex-1 py-4 text-sm font-semibold text-gray-600 hover:text-gray-900 transition-all';
+
+            document.getElementById('tab-register').className = tab === 'register'
+                ? 'flex-1 py-4 text-sm font-semibold tab-active transition-all'
+                : 'flex-1 py-4 text-sm font-semibold text-gray-600 hover:text-gray-900 transition-all';
+
+            // Show/hide forms
+            document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+            document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+        }
+
+        function switchLoginMethod(method) {
+            loginMethod = method;
+
+            // Update buttons
+            document.getElementById('login-code-tab').className = method === 'code'
+                ? 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all'
+                : 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all';
+
+            document.getElementById('login-password-tab').className = method === 'password'
+                ? 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all'
+                : 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all';
+
+            // Show/hide fields
+            document.getElementById('login-code-fields').classList.toggle('hidden', method !== 'code');
+            document.getElementById('login-password-fields').classList.toggle('hidden', method !== 'password');
+        }
+
+        function switchRegisterMethod(method) {
+            registerMethod = method;
+
+            // Update buttons
+            document.getElementById('register-email-tab').className = method === 'email'
+                ? 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all'
+                : 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all';
+
+            document.getElementById('register-phone-tab').className = method === 'phone'
+                ? 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-purple-100 text-purple-700 transition-all'
+                : 'flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all';
+
+            // Show/hide fields
+            document.getElementById('register-email-fields').classList.toggle('hidden', method !== 'email');
+            document.getElementById('register-phone-fields').classList.toggle('hidden', method !== 'phone');
+        }
+
+        async function sendCode(type) {
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '发送中...';
+
+            try {
+                let identifier, codeType;
+
+                if (type === 'login') {
+                    identifier = document.getElementById('login-identifier').value.trim();
+                    codeType = 'login';
+                } else if (type === 'register-email') {
+                    identifier = document.getElementById('register-email').value.trim();
+                    codeType = 'register';
+                } else if (type === 'register-phone') {
+                    identifier = document.getElementById('register-phone').value.trim();
+                    codeType = 'register';
+                }
+
+                if (!identifier) {
+                    alert('请输入邮箱或手机号');
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                    return;
+                }
+
+                const isEmail = identifier.includes('@');
+                const payload = {
+                    type: codeType
+                };
+
+                if (isEmail) {
+                    payload.email = identifier;
+                } else {
+                    payload.phone = identifier;
+                }
+
+                const response = await fetch('/api/auth/send-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('验证码已发送（请查看日志或控制台）');
+                    // 开始倒计时
+                    startCountdown(btn, 60);
+                } else {
+                    alert(data.message || '发送失败');
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
+
+            } catch (error) {
+                alert('发送失败，请稍后重试');
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        function startCountdown(btn, seconds) {
+            let remaining = seconds;
+
+            const updateButton = () => {
+                if (remaining > 0) {
+                    btn.textContent = `${remaining}秒后重试`;
+                    btn.disabled = true;
+                    remaining--;
+                    setTimeout(updateButton, 1000);
+                } else {
+                    btn.textContent = '重新发送';
+                    btn.disabled = false;
+                }
+            };
+
+            updateButton();
+        }
+
+        // Login form submit
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const identifier = document.getElementById('login-identifier').value.trim();
+            const password = document.getElementById('login-password').value;
+            const code = document.getElementById('login-code').value;
+
+            if (!identifier) {
+                alert('请输入邮箱或手机号');
+                return;
+            }
+
+            const payload = {
+                email: identifier.includes('@') ? identifier : null,
+                phone: identifier.includes('@') ? null : identifier,
+            };
+
+            if (loginMethod === 'password') {
+                if (!password) {
+                    alert('请输入密码');
+                    return;
+                }
+                payload.password = password;
+            } else {
+                if (!code) {
+                    alert('请输入验证码');
+                    return;
+                }
+                payload.verification_code = code;
+            }
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 保存 token
+                    localStorage.setItem('auth_token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+
+                    alert('登录成功！');
+
+                    // 跳转到主页
+                    window.location.href = '/ui';
+                } else {
+                    alert(data.message || '登录失败');
+                }
+
+            } catch (error) {
+                alert('登录失败，请稍后重试');
+            }
+        });
+
+        // Register form submit
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            let payload = {
+                password: document.getElementById('register-password').value
+            };
+
+            if (registerMethod === 'email') {
+                const email = document.getElementById('register-email').value.trim();
+                const code = document.getElementById('register-email-code').value.trim();
+
+                if (!email) {
+                    alert('请输入邮箱');
+                    return;
+                }
+
+                if (!code) {
+                    alert('请输入验证码');
+                    return;
+                }
+
+                payload.email = email;
+                payload.verification_code = code;
+            } else {
+                const phone = document.getElementById('register-phone').value.trim();
+                const code = document.getElementById('register-phone-code').value.trim();
+
+                if (!phone) {
+                    alert('请输入手机号');
+                    return;
+                }
+
+                if (!code) {
+                    alert('请输入验证码');
+                    return;
+                }
+
+                payload.phone = phone;
+                payload.verification_code = code;
+            }
+
+            const passwordConfirm = document.getElementById('register-password-confirm').value;
+
+            if (payload.password !== passwordConfirm) {
+                alert('两次输入的密码不一致');
+                return;
+            }
+
+            if (payload.password.length < 6) {
+                alert('密码长度至少为6位');
+                return;
+            }
+
+            if (!document.getElementById('agree-terms').checked) {
+                alert('请同意服务条款和隐私政策');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 保存 token
+                    localStorage.setItem('auth_token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+
+                    alert('注册成功！');
+
+                    // 跳转到主页
+                    window.location.href = '/ui';
+                } else {
+                    alert(data.message || '注册失败');
+                }
+
+            } catch (error) {
+                alert('注册失败，请稍后重试');
+            }
+        });
+    </script>
+</body>
+</html>

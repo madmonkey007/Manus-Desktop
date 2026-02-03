@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="h-full">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>OpenManus - Pro AI Workspace</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+    <!-- Fonts: Plus Jakarta Sans for a modern pro feel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+        rel="stylesheet" />
+
+    <!-- Tailwind and Plugins -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+
+    <!-- Custom Pro Styles -->
+    <link rel="stylesheet" href="/static/styles.css?v={css_v}" />
+
+    <!-- Marked.js for markdown parsing (with fallback) -->
+    <script>
+        // 设置资源加载超时检测
+        window.markedLoadTimeout = setTimeout(function () {
+            if (!window.marked) {
+                console.warn('[WARN] Marked.js CDN 加载超时，使用内置简单解析器');
+                window.marked = {
+                    parse: function (text) {
+                        return text
+                            .replace(/### (.*)/g, '<h3>$1</h3>')
+                            .replace(/## (.*)/g, '<h2>$1</h2>')
+                            .replace(/# (.*)/g, '<h1>$1</h1>')
+                            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                            .replace(/`(.*?)`/g, '<code>$1</code>')
+                            .replace(/\n/g, '<br>');
+                    }
+                };
+            }
+        }, 3000); // 3秒超时
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"
+        onerror="console.warn('[WARN] Marked.js 加载失败，使用内置解析器')"></script>
+    <script>
+        // 清除超时定时器（如果加载成功）
+        if (window.markedLoadTimeout) {
+            clearTimeout(window.markedLoadTimeout);
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer components {
+            body {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                -webkit-font-smoothing: antialiased;
+            }
+            .font-mono {
+                font-family: 'JetBrains Mono', monospace;
+            }
+
+            /* Glassmorphism & Effects */
+            .glass-panel {
+                @apply bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-zinc-800/50;
+            }
+
+            .neo-shadow {
+                box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.1), 0 4px 12px -2px rgba(0, 0, 0, 0.05);
+            }
+
+            /* Sidebar Refined */
+            .sidebar-refined {
+                @apply border-r transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800;
+            }
+
+            /* Planning UI */
+            .planning-card {
+                @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[2rem] overflow-hidden transition-all duration-300;
+                box-shadow: 0 4px 20px -2px rgba(0,0,0,0.05);
+            }
+
+            .planning-card:hover {
+                @apply border-zinc-300 dark:border-zinc-700 -translate-y-0.5 shadow-xl;
+            }
+
+            .step-node {
+                @apply relative pl-10 transition-all duration-300;
+                padding-top: 0.75rem;
+                padding-bottom: 0;
+                display: block;
+                min-height: 3rem;
+            }
+
+            .step-node::before {
+                content: '';
+                @apply absolute w-[2px] bg-zinc-100 dark:bg-zinc-800;
+                left: 11px;
+                top: 1.5rem;
+                bottom: 0;
+                display: block;
+                min-height: calc(3rem - 1.5rem);
+            }
+
+            .step-node:last-child::before {
+                @apply bottom-auto;
+                height: 1.5rem;
+            }
+
+            .step-indicator {
+                @apply absolute left-0 top-5 flex items-center justify-center rounded-full z-10 transition-all duration-500 bg-white dark:bg-zinc-900 border-2 border-zinc-100 dark:border-zinc-800;
+                width: 1.5rem;
+                height: 1.5rem;
+            }
+
+            .step-active .step-indicator {
+                @apply border-blue-500 scale-110 shadow-lg shadow-blue-500/10;
+            }
+
+            .step-completed .step-indicator {
+                @apply bg-zinc-900 dark:bg-white border-none text-white dark:text-zinc-900;
+            }
+
+            /* Input Area */
+            .input-zone-refined {
+                @apply bg-white/80 dark:bg-zinc-900/80 backdrop-blur-2xl border border-zinc-200 dark:border-zinc-800 rounded-[2.5rem] shadow-2xl transition-all duration-500;
+            }
+
+            .input-zone-refined:focus-within {
+                @apply border-zinc-400 dark:border-zinc-600 ring-8 ring-zinc-500/5 -translate-y-0.5;
+            }
+
+            /* Message Bubbles */
+            .message-user {
+                @apply rounded-3xl rounded-tr-none px-6 py-4 max-w-[85%] ml-auto mb-10 text-[15px] leading-relaxed;
+            }
+
+            .prose pre {
+                @apply bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl !important;
+            }
+
+            .prose code {
+                @apply font-mono text-zinc-900 dark:text-white bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md !important;
+            }
+        }
+
+        /* Standard CSS (Non-Tailwind) */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 6s infinite ease-in-out; }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .loading-dots::after {
+            content: '...';
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes reveal {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-reveal { animation: reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    </style>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#3b82f6",
+                        "surface-light": "#f9fafb",
+                        "surface-dark": "#1e293b",
+                        "border-light": "#e5e7eb",
+                        "border-dark": "#334155",
+                    }
+                },
+            },
+        };
+    </script>
+</head>
+
+<body
+    class="bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 h-screen overflow-hidden flex transition-all duration-300">
+
+    <!-- [Sidebar] -->
+    <aside id="sidebar"
+        class="w-[260px] flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark h-full transition-all duration-300">
+        <div class="h-14 flex items-center justify-between px-4">
+            <div class="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
+                <span class="material-symbols-outlined filled text-primary">auto_awesome</span>
+                <span>OpenManus</span>
+            </div>
+            <button id="toggle-sidebar" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                title="收起侧边栏">
+                <span class="material-symbols-outlined">left_panel_close</span>
+            </button>
+        </div>
+        <div id="sidebar-content-area" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div class="px-3 mb-4">
+                <button id="new"
+                    class="w-full flex items-center gap-2 px-3 py-2 bg-white dark:bg-gray-800 border border-border-light dark:border-border-dark rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm">
+                    <span class="material-symbols-outlined text-[18px]">add_circle</span>
+                    新任务
+                </button>
+            </div>
+            <div class="session-list flex-1 overflow-y-auto px-2 space-y-1 no-scrollbar"></div>
+            <div class="p-4 border-t border-border-light dark:border-border-dark">
+                <button id="my-profile-btn"
+                    class="w-full flex items-center gap-3 p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors cursor-pointer">
+                    <div
+                        class="w-9 h-9 rounded-full bg-gradient-to-tr from-primary to-purple-500 flex items-center justify-center text-white text-sm font-bold uppercase">
+                        M</div>
+                    <div class="flex-1 min-w-0 text-left">
+                        <div class="text-sm font-semibold truncate text-gray-900 dark:text-white">我的</div>
+                        <div class="text-[10px] text-gray-500 uppercase tracking-tighter">设置</div>
+                    </div>
+                    <span class="material-symbols-outlined text-gray-400 text-[18px]">settings</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- [Main Content] -->
+    <main class="flex-1 flex flex-col min-w-0 bg-white dark:bg-gray-900 relative">
+        <header
+            class="h-14 flex items-center justify-between px-6 border-b border-border-light dark:border-border-dark bg-white/80 dark:bg-gray-900/80 backdrop-blur-md z-10">
+            <div class="flex items-center gap-3">
+                <button id="open-sidebar" class="hidden text-gray-400 hover:text-primary transition-colors"
+                    title="展开侧边栏">
+                    <span class="material-symbols-outlined">side_navigation</span>
+                </button>
+                <!-- Compact New Task Button for Collapsed State -->
+                <button id="header-new-task" class="hidden text-gray-400 hover:text-primary transition-colors ml-1"
+                    title="新任务">
+                    <span class="material-symbols-outlined">add_circle</span>
+                </button>
+                <!-- Real Model Switcher -->
+                <div class="relative group">
+                    <button
+                        class="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
+                        <span class="font-bold text-gray-800 dark:text-gray-100"
+                            id="current-model-name">DeepSeek-V3</span>
+                        <span class="material-symbols-outlined text-gray-400 text-sm">expand_more</span>
+                    </button>
+                    <div
+                        class="absolute left-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 border border-border-light dark:border-border-dark rounded-xl shadow-xl py-1 hidden group-hover:block z-[70]">
+                        <button
+                            class="w-full text-left px-4 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700 font-bold text-primary">DeepSeek-V3
+                            (Current)</button>
+                        <button
+                            class="w-full text-left px-4 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400">GPT-4o</button>
+                        <button
+                            class="w-full text-left px-4 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400">Claude
+                            3.5 Sonnet</button>
+                    </div>
+                </div>
+                <div class="h-4 w-[1px] bg-gray-200 dark:bg-gray-700"></div>
+                <div class="flex items-center gap-1.5 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></span>
+                    System Ready
+                </div>
+            </div>
+
+            <!-- Tab Switcher moved to Top Right Header -->
+            <div class="flex items-center gap-4">
+                <div class="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl shadow-inner">
+                    <button class="tab-btn text-[11px] px-3 py-1.5 rounded-lg font-bold transition-all text-gray-500"
+                        data-tab="editor">文件</button>
+                    <button class="tab-btn text-[11px] px-3 py-1.5 rounded-lg font-bold transition-all text-gray-500"
+                        data-tab="logs">控制台</button>
+                    <button class="tab-btn text-[11px] px-3 py-1.5 rounded-lg font-bold transition-all text-gray-500"
+                        data-tab="preview">预览</button>
+                </div>
+                <div class="h-6 w-px bg-gray-200 dark:bg-gray-700 mx-1"></div>
+                <div class="flex items-center gap-2 text-gray-400">
+                    <button class="hover:text-primary transition-colors"><span
+                            class="material-symbols-outlined">ios_share</span></button>
+                    <button class="hover:text-primary transition-colors"><span
+                            class="material-symbols-outlined">more_horiz</span></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- [New File Detail Modal] -->
+        <div id="file-detail-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-5xl h-[85vh] bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+                <div
+                    class="h-16 px-6 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/50">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-primary">
+                            <span class="material-symbols-outlined text-[24px]">description</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <div id="modal-file-name"
+                                class="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">文件名</div>
+                            <div id="modal-file-info" class="text-[10px] text-gray-400 font-bold uppercase">Markdown
+                                Document</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="download-file-btn"
+                            class="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors text-gray-500"
+                            title="Download">
+                            <span class="material-symbols-outlined">download</span>
+                        </button>
+                        <div class="h-4 w-px bg-gray-200 dark:bg-zinc-800 mx-2"></div>
+                        <button id="close-file-detail"
+                            class="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full text-gray-500 hover:text-red-500 transition-colors">
+                            <span class="material-symbols-outlined">close</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scrollbar p-8 bg-white dark:bg-zinc-900">
+                    <div id="modal-markdown-content" class="prose prose-slate dark:prose-invert max-w-3xl mx-auto">
+                    </div>
+                    <pre id="modal-raw-content"
+                        class="hidden max-w-3xl mx-auto font-mono text-sm leading-relaxed p-6 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-border-light dark:border-border-dark whitespace-pre-wrap text-gray-800 dark:text-gray-300"></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-4xl h-[85vh] bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+                <!-- Header -->
+                <div
+                    class="h-16 px-6 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/50">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center text-purple-600 dark:text-purple-400">
+                            <span class="material-symbols-outlined text-[24px]">settings</span>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-gray-900 dark:text-gray-100">设置</div>
+                            <div class="text-[10px] text-gray-400 font-bold uppercase">Manage your preferences</div>
+                        </div>
+                    </div>
+                    <button id="close-settings"
+                        class="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+
+                <!-- Settings Content -->
+                <div class="flex-1 flex overflow-hidden">
+                    <!-- Settings Sidebar -->
+                    <div class="w-48 border-r border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900/30 p-4">
+                        <div class="space-y-1">
+                            <button
+                                class="settings-tab-btn w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-colors bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300"
+                                data-tab="mcp">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[18px]">hub</span>
+                                    MCP 工具
+                                </div>
+                            </button>
+                            <button
+                                class="settings-tab-btn w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                                data-tab="llm">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[18px]">smart_toy</span>
+                                    大模型配置
+                                </div>
+                            </button>
+                            <button
+                                class="settings-tab-btn w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                                data-tab="general">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[18px]">tune</span>
+                                    通用设置
+                                </div>
+                            </button>
+                            <button
+                                class="settings-tab-btn w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                                data-tab="about">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[18px]">info</span>
+                                    关于
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Settings Panel Content -->
+                    <div class="flex-1 overflow-y-auto p-6">
+                        <!-- MCP Settings Panel -->
+                        <div id="settings-panel-mcp" class="settings-panel">
+                            <div class="mb-6">
+                                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">MCP 工具管理</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">管理和配置 Model Context Protocol 服务器</p>
+                            </div>
+
+                            <!-- Add Server Button -->
+                            <div class="mb-6">
+                                <button id="add-mcp-server-btn"
+                                    class="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">
+                                    <span class="material-symbols-outlined text-[18px]">add</span>
+                                    添加 MCP 服务器
+                                </button>
+                            </div>
+
+                            <!-- MCP Servers List -->
+                            <div id="mcp-servers-list" class="space-y-3">
+                                <!-- Servers will be dynamically loaded here -->
+                                <div class="text-center py-8 text-gray-400 dark:text-gray-600">
+                                    <span class="material-symbols-outlined text-4xl mb-2">hub</span>
+                                    <p class="text-sm">加载中...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- LLM Settings Panel -->
+                        <div id="settings-panel-llm" class="settings-panel hidden">
+                            <div class="mb-6">
+                                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">大模型配置</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">管理和配置 AI 模型设置</p>
+                            </div>
+
+                            <!-- Current Model Display -->
+                            <div
+                                class="mb-6 p-4 bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-xl border border-purple-100 dark:border-purple-800">
+                                <div class="flex items-center gap-3">
+                                    <div
+                                        class="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                        <span
+                                            class="material-symbols-outlined text-purple-600 dark:text-purple-400 text-[28px]">smart_toy</span>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div
+                                            class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+                                            当前模型</div>
+                                        <div id="current-model-display"
+                                            class="text-lg font-bold text-gray-900 dark:text-white">加载中...</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Available Models List -->
+                            <div class="mb-6">
+                                <h4 class="text-sm font-bold text-gray-900 dark:text-white mb-3">可用模型</h4>
+                                <div id="llm-models-list" class="space-y-2">
+                                    <div class="text-center py-8 text-gray-400 dark:text-gray-600">
+                                        <span class="material-symbols-outlined text-4xl mb-2">smart_toy</span>
+                                        <p class="text-sm">加载中...</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Add New Model Button -->
+                            <div class="mt-4">
+                                <button id="add-llm-model-btn"
+                                    class="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">
+                                    <span class="material-symbols-outlined text-[18px]">add</span>
+                                    添加模型
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- General Settings Panel -->
+                        <div id="settings-panel-general" class="settings-panel hidden">
+                            <div class="mb-6">
+                                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">通用设置</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">配置应用程序的基本设置</p>
+                            </div>
+                            <div class="space-y-6">
+                                <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-sm font-semibold text-gray-900 dark:text-white">记忆压缩</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">控制对话上下文压缩与长期记忆写入
+                                            </p>
+                                        </div>
+                                        <label class="inline-flex items-center cursor-pointer">
+                                            <input id="memory-auto" type="checkbox" class="sr-only peer">
+                                            <div
+                                                class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600">
+                                            </div>
+                                        </label>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">最大输入
+                                                Token</label>
+                                            <input id="memory-max-input-tokens" type="number" min="0"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                placeholder="为空表示不限制">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">超过该值才触发压缩</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">输出预留
+                                                Token</label>
+                                            <input id="memory-output-reserve-tokens" type="number" min="0"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">保留给模型回复的空间</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">压缩触发比例</label>
+                                            <input id="memory-token-threshold-ratio" type="number" min="0.1" max="0.99"
+                                                step="0.01"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">输入占满上下文比例后压缩
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">最少消息数</label>
+                                            <input id="memory-min-messages-to-compact" type="number" min="2"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">低于该数量不执行压缩</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">保留最近消息数</label>
+                                            <input id="memory-retain-last-messages" type="number" min="2"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">压缩时保留的尾部消息</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">总结
+                                                Token 上限</label>
+                                            <input id="memory-max-summary-tokens" type="number" min="128"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">单次压缩摘要的长度</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">压缩冷却步数</label>
+                                            <input id="memory-cooldown-steps" type="number" min="0"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">连续压缩之间的间隔</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">摘要前缀</label>
+                                            <input id="memory-summary-prefix" type="text"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                            <div>
+                                                <label
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">规则关键词</label>
+                                                <textarea id="memory-rule-keywords" rows="2"
+                                                    class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                    placeholder="rule, constraint, must"></textarea>
+                                                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                    用于识别系统规则的关键词</p>
+                                            </div>
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">压缩摘要写入消息前缀</p>
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                                <div
+                                                    class="flex items-center justify-between p-3 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg">
+                                                    <div>
+                                                        <p class="text-sm font-medium text-gray-900 dark:text-white">
+                                                            写入长期记忆</p>
+                                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                            保存摘要到本地文件
+                                                        </p>
+                                                    </div>
+                                                    <input id="memory-persist-summary" type="checkbox"
+                                                        class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                                </div>
+                                                <div
+                                                    class="flex items-center justify-between p-3 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg">
+                                                    <div>
+                                                        <p class="text-sm font-medium text-gray-900 dark:text-white">
+                                                            使用历史记忆</p>
+                                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                            将历史摘要注入上下文
+                                                        </p>
+                                                    </div>
+                                                    <input id="memory-include-persisted-memory" type="checkbox"
+                                                        class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">记忆文件名</label>
+                                                    <input id="memory-filename" type="text"
+                                                        class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">存放摘要的文件
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">保留摘要数量</label>
+                                                    <input id="memory-max-persisted-summaries" type="number" min="1"
+                                                        class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                        长期记忆保留的条数</p>
+                                                </div>
+                                                <div
+                                                    class="flex items-center justify-between p-3 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg">
+                                                    <div>
+                                                        <p class="text-sm font-medium text-gray-900 dark:text-white">
+                                                            保留系统消息</p>
+                                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                            压缩时保留系统指令
+                                                        </p>
+                                                    </div>
+                                                    <input id="memory-retain-system-messages" type="checkbox"
+                                                        class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                                </div>
+                                                <div
+                                                    class="flex items-center justify-between p-3 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg">
+                                                    <div>
+                                                        <p class="text-sm font-medium text-gray-900 dark:text-white">
+                                                            保存计划快照</p>
+                                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                            附带当前任务计划
+                                                        </p>
+                                                    </div>
+                                                    <input id="memory-include-plan-snapshot" type="checkbox"
+                                                        class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">计划文件名</label>
+                                                    <input id="memory-plan-filename" type="text"
+                                                        class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                        计划快照输出文件</p>
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">计划最大字符数</label>
+                                                    <input id="memory-plan-max-chars" type="number" min="0"
+                                                        class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                        超过后截断计划内容</p>
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">固定消息上限</label>
+                                                    <input id="memory-max-pinned-messages" type="number" min="0"
+                                                        class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                                        置顶长期保留的消息数量</p>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-3 mt-6">
+                                                <button id="memory-config-save"
+                                                    class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">保存记忆设置</button>
+                                                <span id="memory-config-status"
+                                                    class="text-xs text-gray-500 dark:text-gray-400"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-sm font-semibold text-gray-900 dark:text-white">Agent Skills
+                                            </p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">管理技能目录与权限策略</p>
+                                        </div>
+                                        <label class="inline-flex items-center cursor-pointer">
+                                            <input id="skills-enabled" type="checkbox" class="sr-only peer">
+                                            <div
+                                                class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600">
+                                            </div>
+                                        </label>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">技能目录</label>
+                                            <textarea id="skills-directories" rows="3"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                placeholder=".opencode/skills&#10;~/.config/opencode/skills"></textarea>
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">一行一个目录</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">允许模式</label>
+                                            <textarea id="skills-allow" rows="3"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                placeholder="*"></textarea>
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">支持通配符，一行一个</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">拒绝模式</label>
+                                            <textarea id="skills-deny" rows="3"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"></textarea>
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">命中后直接拒绝</p>
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">询问模式</label>
+                                            <textarea id="skills-ask" rows="3"
+                                                class="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"></textarea>
+                                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">命中后提示需要授权</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-3 mt-6">
+                                        <button id="skills-config-save"
+                                            class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">保存技能设置</button>
+                                        <span id="skills-config-status"
+                                            class="text-xs text-gray-500 dark:text-gray-400"></span>
+                                    </div>
+                                </div>
+
+                                <!-- About Panel -->
+                                <div id="settings-panel-about" class="settings-panel hidden">
+                                    <div class="mb-6">
+                                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">关于</h3>
+                                        <p class="text-sm text-gray-500 dark:text-gray-400">OpenManus 项目信息</p>
+                                    </div>
+                                    <div class="space-y-4">
+                                        <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl">
+                                            <p class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                                                OpenManus</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">Version 1.0.0</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">一个强大的 AI 代理系统，支持
+                                                MCP 协议</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div> <!-- End of settings-modal inner container -->
+        </div> <!-- End of settings-modal -->
+
+        <!-- Add/Edit MCP Server Modal -->
+        <div id="mcp-server-modal"
+            class="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark">
+                <div class="h-14 px-6 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800">
+                    <h3 id="mcp-modal-title" class="text-sm font-bold text-gray-900 dark:text-white">添加 MCP 服务器
+                    </h3>
+                    <button id="close-mcp-modal"
+                        class="p-1 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors text-gray-500">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <form id="mcp-server-form" class="p-6 space-y-4">
+                    <input type="hidden" id="mcp-server-id" value="">
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">服务器
+                            ID</label>
+                        <input type="text" id="mcp-server-id-input" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="例如: filesystem">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">连接类型</label>
+                        <select id="mcp-server-type" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                            <option value="stdio">stdio (标准输入输出)</option>
+                            <option value="sse">SSE (Server-Sent Events)</option>
+                        </select>
+                    </div>
+
+                    <div id="mcp-stdio-fields">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">命令</label>
+                            <input type="text" id="mcp-server-command"
+                                class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="例如: npx">
+                        </div>
+                        <div class="mt-3">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">参数</label>
+                            <input type="text" id="mcp-server-args"
+                                class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder='例如: ["-y", "@modelcontextprotocol/server-filesystem", "./workspace"]'>
+                        </div>
+                    </div>
+
+                    <div id="mcp-sse-fields" class="hidden">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">服务器
+                                URL</label>
+                            <input type="text" id="mcp-server-url"
+                                class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="例如: http://localhost:8000/sse">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">描述
+                            (可选)</label>
+                        <input type="text" id="mcp-server-description"
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="服务器的简短描述">
+                    </div>
+
+                    <div class="flex gap-3 pt-4">
+                        <button type="button" id="cancel-mcp-form"
+                            class="flex-1 px-4 py-2 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-semibold hover:bg-gray-200 dark:hover:bg-zinc-700 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit"
+                            class="flex-1 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Add/Edit LLM Model Modal -->
+        <div id="llm-model-modal"
+            class="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark">
+                <div class="h-14 px-6 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800">
+                    <h3 id="llm-modal-title" class="text-sm font-bold text-gray-900 dark:text-white">添加模型</h3>
+                    <button id="close-llm-modal"
+                        class="p-1 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors text-gray-500">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <form id="llm-model-form" class="p-6 space-y-4">
+                    <input type="hidden" id="llm-model-key" value="">
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">模型名称</label>
+                        <input type="text" id="llm-model-name" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="例如: gpt-4">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API
+                            地址</label>
+                        <input type="text" id="llm-base-url" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="例如: https://api.openai.com/v1">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API
+                            Key</label>
+                        <input type="password" id="llm-api-key" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="sk-...">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">最大
+                                Token</label>
+                            <input type="number" id="llm-max-tokens" value="4096" min="1" max="128000"
+                                class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label
+                                class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Temperature</label>
+                            <input type="number" id="llm-temperature" value="1.0" min="0" max="2" step="0.1"
+                                class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API
+                            类型</label>
+                        <select id="llm-api-type" required
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                            <option value="openai">OpenAI</option>
+                            <option value="azure">Azure OpenAI</option>
+                            <option value="ollama">Ollama</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API 版本
+                            (可选)</label>
+                        <input type="text" id="llm-api-version"
+                            class="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="例如: 2024-02-01">
+                    </div>
+
+                    <div class="flex gap-3 pt-4">
+                        <button type="button" id="cancel-llm-form"
+                            class="flex-1 px-4 py-2 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-semibold hover:bg-gray-200 dark:hover:bg-zinc-700 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit"
+                            class="flex-1 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Planning TOC (Floating Left) -->
+        <div id="plan-toc"
+            class="absolute top-20 left-6 z-20 w-48 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md border border-gray-100 dark:border-gray-700 rounded-2xl p-3 shadow-xl hidden">
+            <div class="text-[10px] font-bold text-gray-400 uppercase mb-2 px-1 tracking-widest">Execution Steps
+            </div>
+            <div id="plan-toc-list" class="space-y-1"></div>
+        </div>
+
+        <!-- Scrollable Messages -->
+        <div id="chat-scroll-area" class="flex-1 overflow-y-auto px-6 pt-8 pb-40 no-scrollbar">
+            <div id="chat-messages" class="max-w-4xl mx-auto space-y-8 flex flex-col">
+                <!-- Welcome Message -->
+                <div id="welcome-message"
+                    class="flex-1 flex flex-col items-center justify-center text-center space-y-6 pt-20 opacity-50">
+                    <div
+                        class="w-20 h-20 bg-blue-50 dark:bg-blue-900/20 rounded-3xl flex items-center justify-center text-primary shadow-inner">
+                        <span class="material-symbols-outlined text-5xl filled">auto_awesome</span>
+                    </div>
+                    <div class="space-y-2">
+                        <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">我是
+                            OpenManus
+                        </h2>
+                        <p class="text-gray-500 dark:text-gray-400 max-w-sm mx-auto leading-relaxed">
+                            您的全能 AI 代理。我可以帮您编写代码、分析数据、甚至直接操控您的虚拟机。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- [Bottom Floating Input] -->
+        <div class="absolute bottom-2 left-0 right-0 px-6 max-w-4xl mx-auto w-full z-30">
+            <!-- File Attachments Preview -->
+            <div id="file-attachments"
+                class="hidden mb-2 flex flex-wrap gap-2 animate-in slide-in-from-bottom-2 duration-300">
+                <!-- Attached files will be shown here -->
+            </div>
+
+            <!-- Agent Skills Tags -->
+            <div id="agent-skills-container"
+                class="hidden mb-2 flex flex-wrap gap-2 animate-in slide-in-from-top-2 duration-300">
+                <!-- Selected agent skills will be shown here -->
+            </div>
+
+            <div id="input-drop-zone"
+                class="group flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-[24px] shadow-2xl transition-all duration-300 focus-within:ring-4 focus-within:ring-primary/5 relative">
+                <!-- Drop overlay -->
+                <div id="drop-overlay"
+                    class="absolute inset-0 bg-blue-50/95 dark:bg-blue-900/95 rounded-[24px] flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 z-10 border-2 border-dashed border-primary">
+                    <div class="text-center">
+                        <span class="material-symbols-outlined text-5xl text-primary mb-2">cloud_upload</span>
+                        <p class="text-sm font-semibold text-primary">释放以上传文件</p>
+                        <p class="text-xs text-gray-500 mt-1">支持 txt, pdf, md, 图片</p>
+                    </div>
+                </div>
+
+                <textarea id="prompt"
+                    class="w-full p-5 pb-2 max-h-62 bg-transparent border-none focus:ring-0 text-[15px] leading-relaxed resize-none text-gray-900 dark:text-gray-100 placeholder-gray-400 no-scrollbar"
+                    placeholder="请输入指令，例如：创建一个个人简历网页..." rows="1"></textarea>
+                <div class="flex items-center justify-between px-3 pb-3">
+                    <div class="flex items-center gap-1">
+                        <button id="attach-file-btn"
+                            class="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-full transition-all"
+                            title="上传文件"><span class="material-symbols-outlined">attach_file</span></button>
+                        <!-- Agent Mode Switcher -->
+                        <div class="relative" id="agent-mode-switcher">
+                            <button id="agent-mode-btn"
+                                class="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-all text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                <span class="material-symbols-outlined text-[16px]">psychology</span>
+                                <span id="current-mode-text">build</span>
+                                <span class="material-symbols-outlined text-[14px]">expand_more</span>
+                            </button>
+                            <div id="agent-mode-dropdown"
+                                class="absolute left-0 bottom-full mb-2 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl py-1 hidden z-50">
+                                <button
+                                    class="mode-option w-full text-left px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700 font-bold transition-colors flex items-center gap-2"
+                                    data-mode="direct">
+                                    <span class="material-symbols-outlined text-[16px] text-blue-500">flash_on</span>
+                                    <span>direct</span>
+                                </button>
+                                <button
+                                    class="mode-option w-full text-left px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700 font-bold transition-colors flex items-center gap-2"
+                                    data-mode="planning">
+                                    <span
+                                        class="material-symbols-outlined text-[16px] text-purple-500">account_tree</span>
+                                    <span>plan</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button id="runStream"
+                            class="flex items-center justify-center w-10 h-10 bg-primary text-white rounded-full hover:bg-blue-600 hover:scale-105 active:scale-95 transition-all shadow-lg disabled:opacity-30">
+                            <span class="material-symbols-outlined text-[22px] icon-send-arrow">arrow_upward</span>
+                            <span class="material-symbols-outlined text-[22px] icon-stop-square hidden">stop</span>
+                        </button>
+                    </div>
+                </div>
+                <!-- Hidden file input -->
+                <input type="file" id="file-input" class="hidden" multiple
+                    accept=".txt,.pdf,.md,.png,.jpg,.jpeg,.gif,.webp">
+            </div>
+            <p class="text-center mt-3 text-[10px] text-gray-400 font-medium tracking-wide opacity-60">Press
+                Enter to
+                execute your task · Shift + Enter for new line · 拖拽文件到输入框可快速上传</p>
+        </div>
+
+        <!-- File Upload Modal -->
+        <div id="file-upload-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+                <div class="p-4 border-b border-gray-100 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">上传文件</h3>
+                    <p class="text-sm text-gray-500 mt-1">支持 txt, pdf, md, png, jpg, gif, webp</p>
+                </div>
+                <div class="p-4">
+                    <div id="upload-drop-zone"
+                        class="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 text-center hover:border-primary transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-4xl text-gray-400 mb-2">cloud_upload</span>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">拖拽文件到这里</p>
+                        <p class="text-xs text-gray-500 mt-1">或点击选择文件</p>
+                    </div>
+                    <div id="upload-file-list" class="mt-4 space-y-2 max-h-48 overflow-y-auto"></div>
+                </div>
+                <div class="p-4 border-t border-gray-100 dark:border-zinc-800 flex justify-end gap-2">
+                    <button id="cancel-upload-btn"
+                        class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">取消</button>
+                    <button id="confirm-upload-btn"
+                        class="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors">确认上传</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Agent Skills Modal -->
+        <div id="agent-skills-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+                <div class="p-4 border-b border-gray-100 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">选择 Agent Skills</h3>
+                    <p class="text-sm text-gray-500 mt-1">为任务选择特定的 AI 技能</p>
+                </div>
+                <div class="p-4 max-h-64 overflow-y-auto">
+                    <div id="agent-skills-list" class="space-y-2"></div>
+                </div>
+                <div class="p-4 border-t border-gray-100 dark:border-zinc-800 flex justify-end gap-2">
+                    <button id="cancel-skills-btn"
+                        class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">取消</button>
+                    <button id="confirm-skills-btn"
+                        class="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors">确认</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MCP Servers Modal -->
+        <div id="mcp-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+            <div
+                class="w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+                <div class="p-4 border-b border-gray-100 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">MCP 服务器</h3>
+                    <p class="text-sm text-gray-500 mt-1">选择可用的 Model Context Protocol 服务</p>
+                </div>
+                <div class="p-4 max-h-64 overflow-y-auto">
+                    <div id="mcp-servers-list" class="space-y-2"></div>
+                </div>
+                <div class="p-4 border-t border-gray-100 dark:border-zinc-800 flex justify-end">
+                    <button id="close-mcp-btn"
+                        class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">关闭</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- [Right Panel] - Initially Hidden -->
+    <aside id="vm-panel"
+        class="info-column w-0 flex flex-col border-l border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark shadow-xl z-20 transition-all duration-500 overflow-hidden">
+        <div
+            class="h-14 bg-white dark:bg-gray-900 border-b border-border-light dark:border-border-dark flex items-center justify-between px-4 min-w-[400px]">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center justify-center w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                    <span class="material-symbols-outlined text-gray-600 dark:text-gray-300 text-[18px]">terminal</span>
+                </div>
+                <span class="font-bold text-sm">工作区</span>
+            </div>
+            <span id="close-vm-panel"
+                class="material-symbols-outlined text-[18px] text-gray-400 cursor-pointer hover:text-red-500 transition-colors">close</span>
+        </div>
+
+        <!-- VM Header Bar -->
+        <div
+            class="bg-white/50 dark:bg-gray-900/50 backdrop-blur px-4 py-2 border-b border-border-light dark:border-border-dark flex items-center justify-between min-w-[400px]">
+            <div class="flex items-center gap-2">
+                <div id="vm-status-dot" class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]">
+                </div>
+                <span id="vm-status"
+                    class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Idle</span>
+            </div>
+            <div id="file-name-display" class="text-[10px] font-mono text-primary font-bold truncate max-w-[150px]">
+            </div>
+        </div>
+
+        <div class="flex-1 relative overflow-hidden flex flex-col min-w-[400px]">
+            <!-- File List -->
+            <div id="tab-editor" class="tab-pane active absolute inset-0 flex flex-col overflow-hidden">
+                <div id="file-list-view" class="flex-1 p-4 overflow-y-auto no-scrollbar flex flex-col gap-2"></div>
+            </div>
+
+            <!-- Console Log -->
+            <div id="tab-logs"
+                class="tab-pane absolute inset-0 bg-gray-950 p-4 font-mono text-xs text-green-400 overflow-y-auto no-scrollbar hidden">
+                <pre id="logs" class="whitespace-pre-wrap"></pre>
+            </div>
+
+            <!-- Preview Frame -->
+            <div id="tab-preview" class="tab-pane absolute inset-0 bg-white hidden overflow-hidden">
+                <iframe id="preview-frame" class="w-full h-full border-none absolute top-0 left-0"
+                    style="width: 100%; height: 100%; display: block;"></iframe>
+
+                <!-- Real-time File Write Visualizer (Only in Preview Tab) -->
+                <div id="file-content-view" class="absolute inset-0 bg-white dark:bg-gray-950 hidden flex-col z-10">
+                    <textarea id="file-content" readonly
+                        class="w-full h-full p-6 font-mono text-sm leading-relaxed text-gray-800 dark:text-gray-300 bg-transparent border-none focus:ring-0 resize-none no-scrollbar"></textarea>
+                    <div
+                        class="p-3 bg-gray-50 dark:bg-gray-900 border-t border-gray-100 dark:border-zinc-800 flex justify-between items-center">
+                        <span id="file-operation-status"
+                            class="text-[10px] text-gray-400 font-medium italic uppercase tracking-wider">Streaming...</span>
+                        <button id="close-file-view"
+                            class="text-[10px] font-bold text-primary hover:underline">关闭预览</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Global Progress Footer -->
+        <div class="bg-white dark:bg-gray-900 border-t border-border-light dark:border-border-dark p-4 min-w-[400px]">
+            <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mb-2">
+                <div id="writing-progress"
+                    class="h-full bg-primary w-0 rounded-full transition-all duration-500 relative shadow-[0_0_10px_rgba(59,130,246,0.5)]">
+                    <div class="absolute right-0 top-0 bottom-0 w-4 bg-white/30 blur-[4px]"></div>
+                </div>
+            </div>
+            <div
+                class="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase tracking-tighter">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[14px]">sensors</span>
+                    <span>Realtime Event Stream</span>
+                </div>
+                <div id="vm-detail-status">Connected</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Session Actions Menu (Dropdown) -->
+    <div id="session-actions-menu"
+        class="fixed z-[200] hidden bg-white dark:bg-zinc-900 rounded-xl shadow-2xl border border-gray-200 dark:border-zinc-700 min-w-[140px] py-1 animate-in fade-in zoom-in-95 duration-150">
+        <button id="pin-session-btn"
+            class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">push_pin</span>
+            <span>置顶</span>
+        </button>
+        <button id="delete-session-btn"
+            class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+            <span>删除</span>
+        </button>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-confirm-modal"
+        class="fixed inset-0 z-[300] flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-sm p-4 hidden">
+        <div
+            class="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden border border-border-light dark:border-border-dark animate-in zoom-in-95 duration-300">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                        <span
+                            class="material-symbols-outlined text-red-600 dark:text-red-400 text-[24px]">warning</span>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">确认删除</h3>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">删除后无法恢复</p>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">确定要删除这条会话记录吗？此操作无法撤销。</p>
+                <div class="flex justify-end gap-3">
+                    <button id="cancel-delete-btn"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors">
+                        取消
+                    </button>
+                    <button id="confirm-delete-btn"
+                        class="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors">
+                        确认删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/manus.js?v={css_v}"></script>
+</body>
+
+</html>

@@ -1,0 +1,50 @@
+{
+  "mcpServers": {
+    "openmanus": {
+      "type": "sse",
+      "url": "http://localhost:8000/sse",
+      "description": "Local OpenManus MCP Server"
+    },
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/files"],
+      "description": "Filesystem MCP server for file operations"
+    },
+    "github": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "description": "GitHub MCP server for repository operations"
+    },
+    "brave-search": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+      "description": "Brave Search MCP server for web search",
+      "env": {
+        "BRAVE_API_KEY": "your-brave-api-key-here"
+      }
+    },
+    "postgres": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres",
+        "postgresql://user:password@localhost:5432/mydb"
+      ],
+      "description": "PostgreSQL MCP server for database operations"
+    },
+    "slack": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-slack"],
+      "description": "Slack MCP server for messaging",
+      "env": {
+        "SLACK_READ_TOKEN": "xoxb-your-token",
+        "SLACK_WRITE_TOKEN": "xoxb-your-token"
+      }
+    }
+  }
+}

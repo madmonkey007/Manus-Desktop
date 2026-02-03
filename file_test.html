@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>OpenManus File Monitor Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .event { margin: 10px 0; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        .file-event { background: #e8f5e8; border-color: #4caf50; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        #status { margin: 10px 0; padding: 10px; background: #f0f0f0; }
+    </style>
+</head>
+<body>
+    <h1>OpenManus File Monitor Test</h1>
+    <div id="status">Ready to connect...</div>
+
+    <button onclick="connectSSE()">Connect SSE</button>
+    <button onclick="disconnectSSE()">Disconnect SSE</button>
+    <button onclick="createTestFile()">Create Test File</button>
+    <button onclick="clearLog()">Clear Log</button>
+
+    <div id="events"></div>
+
+    <script>
+        let eventSource = null;
+        let eventCount = 0;
+
+        function logEvent(type, data, isFileEvent = false) {
+            eventCount++;
+            const div = document.createElement('div');
+            div.className = 'event' + (isFileEvent ? ' file-event' : '');
+            const timestamp = new Date().toLocaleTimeString();
+            div.innerHTML = `
+                <strong>${timestamp} - Event ${eventCount}: ${type}</strong><br>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `;
+            document.getElementById('events').appendChild(div);
+            document.getElementById('events').scrollTop = document.getElementById('events').scrollHeight;
+        }
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        function connectSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            updateStatus('Connecting to SSE...');
+            logEvent('SSE', {action: 'connecting'});
+
+            eventSource = new EventSource('/manus/run_sse?prompt=Wait for file creation&sid=test_session');
+
+            eventSource.onopen = function() {
+                updateStatus('SSE Connected');
+                logEvent('SSE', {status: 'open'});
+            };
+
+            eventSource.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    const isFileEvent = data.type && data.type.includes('file_');
+                    logEvent(data.type || 'unknown', data, isFileEvent);
+                } catch (e) {
+                    logEvent('parse_error', {error: e.message, raw: event.data});
+                }
+            };
+
+            eventSource.onerror = function(error) {
+                updateStatus('SSE Error');
+                logEvent('SSE', {status: 'error', error: error});
+            };
+        }
+
+        function disconnectSSE() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+                updateStatus('SSE Disconnected');
+                logEvent('SSE', {status: 'closed'});
+            }
+        }
+
+        function createTestFile() {
+            // Use Python to create a file
+            logEvent('File Creation', {action: 'starting', file: 'test_manual.py'});
+
+            fetch('/manus/run_sse?prompt=Create a Python file named test_manual.py with content: print("Hello from manual test!")&sid=test_session', {
+                method: 'GET'
+            }).then(response => {
+                logEvent('HTTP Response', {status: response.status});
+            }).catch(error => {
+                logEvent('HTTP Error', {error: error.message});
+            });
+        }
+
+        function clearLog() {
+            document.getElementById('events').innerHTML = '';
+            eventCount = 0;
+        }
+
+        // Auto-connect on page load
+        window.onload = function() {
+            logEvent('Page', {status: 'loaded'});
+        };
+    </script>
+</body>
+</html>

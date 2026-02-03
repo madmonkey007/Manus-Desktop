@@ -1,0 +1,802 @@
+// OpenManus - Main JavaScript
+// =============================
+
+(function() {
+    'use strict';
+
+    // ========================
+    // 全局状态管理
+    // ========================
+
+    const state = {
+        currentMode: 'direct',  // 'direct' 或 'planning'
+        currentSessionId: null,
+        sessions: [],
+        isRunning: false,
+        selectedMcpServers: [],
+        selectedSkills: [],
+        currentMessageId: null,  // 当前正在累积的消息ID
+        messageBuffer: {}  // 消息缓冲区，按messageId存储文本
+    };
+
+    // ========================
+    // 工具函数
+    // ========================
+
+    function generateId() {
+        return Math.random().toString(36).substring(2, 9);
+    }
+
+    function formatTime(timestamp) {
+        const date = new Date(timestamp);
+        const now = new Date();
+        const diff = now - date;
+
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
+        if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
+        if (diff < 604800000) return `${Math.floor(diff / 86400000)}天前`;
+
+        return date.toLocaleDateString('zh-CN');
+    }
+
+    // ========================
+    // 本地存储管理
+    // ========================
+
+    const Storage = {
+        SESSIONS_KEY: 'openmanus_sessions',
+        MODE_KEY: 'openmanus_mode',
+
+        getSessions() {
+            try {
+                const data = localStorage.getItem(this.SESSIONS_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                console.error('加载会话失败:', e);
+                return [];
+            }
+        },
+
+        saveSessions(sessions) {
+            try {
+                localStorage.setItem(this.SESSIONS_KEY, JSON.stringify(sessions));
+            } catch (e) {
+                console.error('保存会话失败:', e);
+            }
+        },
+
+        getMode() {
+            return localStorage.getItem(this.MODE_KEY) || 'direct';
+        },
+
+        saveMode(mode) {
+            localStorage.setItem(this.MODE_KEY, mode);
+        }
+    };
+
+    // ========================
+    // 模式切换功能
+    // ========================
+
+    function initModeSwitcher() {
+        const modeBtn = document.getElementById('agent-mode-btn');
+        const modeDropdown = document.getElementById('agent-mode-dropdown');
+        const currentModeText = document.getElementById('current-mode-text');
+        const modeOptions = document.querySelectorAll('.mode-option');
+
+        // 从 localStorage 加载保存的模式
+        const savedMode = Storage.getMode();
+        state.currentMode = savedMode;
+        updateModeDisplay();
+
+        // 切换下拉菜单
+        modeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            modeDropdown.classList.toggle('hidden');
+        });
+
+        // 点击其他地方关闭下拉菜单
+        document.addEventListener('click', () => {
+            modeDropdown.classList.add('hidden');
+        });
+
+        // 模式选项点击
+        modeOptions.forEach(option => {
+            option.addEventListener('click', (e) => {
+                e.preventDefault();
+                const newMode = option.getAttribute('data-mode');
+                setMode(newMode);
+                modeDropdown.classList.add('hidden');
+            });
+        });
+
+        function setMode(mode) {
+            state.currentMode = mode;
+            Storage.saveMode(mode);
+            updateModeDisplay();
+            console.log(`[模式切换] ${mode}`);
+        }
+
+        function updateModeDisplay() {
+            const modeText = state.currentMode === 'direct' ? 'direct' : 'plan';
+            if (currentModeText) {
+                currentModeText.textContent = modeText;
+            }
+        }
+    }
+
+    // ========================
+    // 会话管理
+    // ========================
+
+    function initSessions() {
+        // 加载已保存的会话
+        state.sessions = Storage.getSessions();
+        renderSessions();
+
+        // 新建会话按钮
+        const newBtn = document.getElementById('new');
+        const headerNewBtn = document.getElementById('header-new-task');
+
+        [newBtn, headerNewBtn].forEach(btn => {
+            if (btn) {
+                btn.addEventListener('click', createNewSession);
+            }
+        });
+    }
+
+    function createNewSession() {
+        const session = {
+            id: generateId(),
+            title: '新任务',
+            prompt: '',
+            messages: [],
+            mode: state.currentMode,
+            timestamp: Date.now(),
+            pinned: false
+        };
+
+        state.sessions.unshift(session);
+        state.currentSessionId = session.id;
+        Storage.saveSessions(state.sessions);
+        renderSessions();
+
+        // 清空输入框
+        const promptInput = document.getElementById('prompt');
+        if (promptInput) {
+            promptInput.value = '';
+        }
+
+        console.log('[新会话] 创建成功:', session.id);
+    }
+
+    function renderSessions() {
+        const sessionsList = document.getElementById('sessions');
+        if (!sessionsList) return;
+
+        sessionsList.innerHTML = '';
+
+        // 按时间排序，置顶的在前
+        const sortedSessions = [...state.sessions].sort((a, b) => {
+            if (a.pinned && !b.pinned) return -1;
+            if (!a.pinned && b.pinned) return 1;
+            return b.timestamp - a.timestamp;
+        });
+
+        sortedSessions.forEach(session => {
+            const sessionEl = createSessionElement(session);
+            sessionsList.appendChild(sessionEl);
+        });
+    }
+
+    function createSessionElement(session) {
+        const div = document.createElement('div');
+        div.className = `session-item p-3 rounded-xl cursor-pointer transition-all hover:bg-gray-100 dark:hover:bg-gray-800 ${session.id === state.currentSessionId ? 'bg-gray-100 dark:bg-gray-800' : ''}`;
+        div.setAttribute('data-session-id', session.id);
+
+        div.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        ${session.pinned ? '<span class="material-symbols-outlined text-[12px] text-yellow-500">push_pin</span>' : ''}
+                        <h4 class="font-semibold text-sm text-gray-900 dark:text-gray-100 truncate">${session.title}</h4>
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-1">${session.prompt || '空任务'}</p>
+                    <p class="text-[10px] text-gray-400 mt-1">${formatTime(session.timestamp)}</p>
+                </div>
+                <button class="session-menu-btn p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span class="material-symbols-outlined text-[16px] text-gray-500">more_vert</span>
+                </button>
+            </div>
+        `;
+
+        // 点击会话
+        div.addEventListener('click', (e) => {
+            if (!e.target.closest('.session-menu-btn')) {
+                selectSession(session.id);
+            }
+        });
+
+        // 会话菜单
+        const menuBtn = div.querySelector('.session-menu-btn');
+        if (menuBtn) {
+            menuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showSessionMenu(session, menuBtn);
+            });
+        }
+
+        return div;
+    }
+
+    function selectSession(sessionId) {
+        state.currentSessionId = sessionId;
+        renderSessions();
+
+        const session = state.sessions.find(s => s.id === sessionId);
+        if (session) {
+            const promptInput = document.getElementById('prompt');
+            if (promptInput) {
+                promptInput.value = session.prompt || '';
+            }
+
+            // 设置模式
+            setMode(session.mode);
+        }
+    }
+
+    function showSessionMenu(session, button) {
+        const existingMenu = document.getElementById('session-actions-menu');
+        if (existingMenu) {
+            existingMenu.remove();
+        }
+
+        const menu = document.createElement('div');
+        menu.id = 'session-actions-menu';
+        menu.className = 'fixed z-[200] bg-white dark:bg-zinc-900 rounded-xl shadow-2xl border border-gray-200 dark:border-zinc-700 min-w-[140px] py-1 animate-in fade-in zoom-in-95 duration-150';
+
+        const rect = button.getBoundingClientRect();
+        menu.style.left = rect.left + 'px';
+        menu.style.top = (rect.bottom + 5) + 'px';
+
+        menu.innerHTML = `
+            <button id="pin-session-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 flex items-center gap-2 transition-colors">
+                <span class="material-symbols-outlined text-[18px]">${session.pinned ? 'push_pin' : 'push_pin'}</span>
+                <span>${session.pinned ? '取消置顶' : '置顶'}</span>
+            </button>
+            <button id="delete-session-btn" class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 transition-colors">
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+                <span>删除</span>
+            </button>
+        `;
+
+        document.body.appendChild(menu);
+
+        // 置顶/取消置顶
+        menu.querySelector('#pin-session-btn').addEventListener('click', () => {
+            session.pinned = !session.pinned;
+            Storage.saveSessions(state.sessions);
+            renderSessions();
+            menu.remove();
+        });
+
+        // 删除会话
+        menu.querySelector('#delete-session-btn').addEventListener('click', () => {
+            showDeleteConfirm(session.id);
+            menu.remove();
+        });
+
+        // 点击其他地方关闭菜单
+        setTimeout(() => {
+            document.addEventListener('click', function closeMenu(e) {
+                if (!menu.contains(e.target)) {
+                    menu.remove();
+                    document.removeEventListener('click', closeMenu);
+                }
+            });
+        }, 0);
+    }
+
+    function showDeleteConfirm(sessionId) {
+        const modal = document.getElementById('delete-confirm-modal');
+        if (!modal) return;
+
+        modal.classList.remove('hidden');
+
+        const cancelBtn = document.getElementById('cancel-delete-btn');
+        const confirmBtn = document.getElementById('confirm-delete-btn');
+
+        cancelBtn.onclick = () => {
+            modal.classList.add('hidden');
+        };
+
+        confirmBtn.onclick = () => {
+            state.sessions = state.sessions.filter(s => s.id !== sessionId);
+            if (state.currentSessionId === sessionId) {
+                state.currentSessionId = null;
+            }
+            Storage.saveSessions(state.sessions);
+            renderSessions();
+            modal.classList.add('hidden');
+        };
+    }
+
+    function setMode(mode) {
+        state.currentMode = mode;
+        Storage.saveMode(mode);
+
+        const currentModeText = document.getElementById('current-mode-text');
+        if (currentModeText) {
+            currentModeText.textContent = mode === 'direct' ? 'direct' : 'plan';
+        }
+    }
+
+    // ========================
+    // 侧边栏切换
+    // ========================
+
+    function initSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const toggleBtn = document.getElementById('toggle-sidebar');
+        const openBtn = document.getElementById('open-sidebar');
+        const sidebarContent = document.getElementById('sidebar-content-area');
+
+        if (!sidebar) return;
+
+        let isCollapsed = false;
+
+        toggleBtn?.addEventListener('click', () => {
+            isCollapsed = true;
+            sidebar.classList.add('w-0', 'overflow-hidden');
+            sidebar.classList.remove('w-[260px]');
+            openBtn?.classList.remove('hidden');
+        });
+
+        openBtn?.addEventListener('click', () => {
+            isCollapsed = false;
+            sidebar.classList.remove('w-0', 'overflow-hidden');
+            sidebar.classList.add('w-[260px]');
+            openBtn?.classList.add('hidden');
+        });
+    }
+
+    // ========================
+    // 设置面板
+    // ========================
+
+    function initSettings() {
+        // MCP 服务器管理
+        const mcpList = document.getElementById('mcp-servers-list');
+        if (mcpList) {
+            loadMcpServers();
+        }
+
+        // LLM 模型管理
+        const llmList = document.getElementById('llm-models-list');
+        if (llmList) {
+            loadLlmModels();
+        }
+    }
+
+    function loadMcpServers() {
+        // 这里应该从后端加载 MCP 服务器列表
+        // 暂时使用空列表
+        console.log('[MCP] 加载服务器列表');
+    }
+
+    function loadLlmModels() {
+        // 这里应该从后端加载 LLM 模型列表
+        // 暂时使用空列表
+        console.log('[LLM] 加载模型列表');
+    }
+
+    // ========================
+    // 主题切换
+    // ========================
+
+    function initTheme() {
+        const html = document.documentElement;
+
+        // 从 localStorage 加载主题
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        if (savedTheme === 'dark') {
+            html.classList.add('dark');
+        }
+    }
+
+    // ========================
+    // 文件上传
+    // ========================
+
+    function initFileUpload() {
+        const fileInput = document.getElementById('file-input');
+        const attachBtn = document.getElementById('attach-file-btn');
+        const fileModal = document.getElementById('file-upload-modal');
+        const cancelBtn = document.getElementById('cancel-upload-btn');
+        const confirmBtn = document.getElementById('confirm-upload-btn');
+        const dropZone = document.getElementById('upload-drop-zone');
+
+        if (!fileInput || !attachBtn) return;
+
+        attachBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // 拖拽上传
+        const inputArea = document.querySelector('.input-zone-refined');
+        if (inputArea && dropZone) {
+            inputArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                inputArea.classList.add('border-primary');
+            });
+
+            inputArea.addEventListener('dragleave', () => {
+                inputArea.classList.remove('border-primary');
+            });
+
+            inputArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                inputArea.classList.remove('border-primary');
+                handleFiles(e.dataTransfer.files);
+            });
+        }
+    }
+
+    function handleFiles(files) {
+        console.log('[文件上传]', files.length, '个文件');
+        // TODO: 实现文件上传逻辑
+    }
+
+    // ========================
+    // 运行任务
+    // ========================
+
+    function initTaskRunner() {
+        const runBtn = document.getElementById('runStream');
+        const promptInput = document.getElementById('prompt');
+
+        if (!runBtn || !promptInput) return;
+
+        runBtn.addEventListener('click', async () => {
+            const prompt = promptInput.value.trim();
+            if (!prompt) {
+                alert('请输入任务描述');
+                return;
+            }
+
+            if (state.isRunning) {
+                // 停止任务
+                stopTask();
+            } else {
+                // 开始任务
+                await startTask(prompt);
+            }
+        });
+    }
+
+    async function startTask(prompt) {
+        state.isRunning = true;
+        updateRunButton(true);
+
+        // 显示用户消息
+        appendToChat('user', prompt);
+
+        // 清空输入框
+        const promptInput = document.getElementById('prompt');
+        if (promptInput) {
+            promptInput.value = '';
+        }
+
+        try {
+            // 生成或使用现有会话 ID
+            const sessionId = state.currentSessionId || generateId();
+
+            // 构建 GET 请求的 URL 参数
+            const params = new URLSearchParams({
+                prompt: prompt,
+                sid: sessionId,
+                mode: state.currentMode
+            });
+
+            const response = await fetch(`/manus/run_sse?${params.toString()}`, {
+                method: 'GET'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            handleStreamEvent(data);
+                        } catch (e) {
+                            console.warn('[SSE] 解析事件失败:', line);
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('[任务执行] 错误:', error);
+            appendToChat('error', '任务执行失败: ' + error.message);
+        } finally {
+            state.isRunning = false;
+            updateRunButton(false);
+        }
+    }
+
+    function stopTask() {
+        // TODO: 实现停止任务逻辑
+        state.isRunning = false;
+        updateRunButton(false);
+    }
+
+    function handleStreamEvent(data) {
+        console.log('[SSE事件]', data.type, data);
+
+        switch (data.type) {
+            case 'log':
+                // 日志输出
+                console.log('[日志]', data.text);
+                break;
+
+            case 'answer_chunk':
+                // AI 回复文本块 - 累积并实时渲染
+                if (data.text) {
+                    appendOrAppendMessage('assistant', data.text);
+                }
+                break;
+
+            case 'tool_event':
+                // 工具调用事件
+                handleToolEvent(data.payload);
+                break;
+
+            case 'phases_init':
+            case 'phases_update':
+                // 阶段更新
+                handlePhasesUpdate(data);
+                break;
+
+            case 'status':
+                // 状态更新
+                if (data.value === 'done') {
+                    console.log('[任务] 完成');
+                    finalizeCurrentMessage();
+                }
+                break;
+
+            case 'error':
+                console.error('[错误]', data.message);
+                appendToChat('error', data.message || '未知错误');
+                break;
+
+            default:
+                console.log('[未知事件类型]', data.type);
+        }
+    }
+
+    // ========================
+    // 消息渲染
+    // ========================
+
+    function appendOrAppendMessage(role, text) {
+        // 隐藏欢迎消息
+        const welcomeMsg = document.getElementById('welcome-message');
+        if (welcomeMsg) {
+            welcomeMsg.style.display = 'none';
+        }
+
+        // 如果当前没有活跃消息，创建新消息
+        if (!state.currentMessageId) {
+            state.currentMessageId = generateId();
+            state.messageBuffer[state.currentMessageId] = {
+                role: role,
+                text: '',
+                element: null
+            };
+
+            // 创建消息元素
+            createMessageElement(state.currentMessageId, role, '');
+        }
+
+        // 累积文本
+        state.messageBuffer[state.currentMessageId].text += text;
+
+        // 实时更新显示
+        updateMessageContent(state.currentMessageId, state.messageBuffer[state.currentMessageId].text);
+    }
+
+    function finalizeCurrentMessage() {
+        // 标记当前消息完成
+        state.currentMessageId = null;
+    }
+
+    function createMessageElement(messageId, role, initialText) {
+        const chatContainer = document.getElementById('chat-messages');
+        if (!chatContainer) return;
+
+        const messageDiv = document.createElement('div');
+        messageDiv.id = `msg-${messageId}`;
+        messageDiv.className = 'flex flex-col space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300';
+
+        if (role === 'assistant') {
+            messageDiv.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                        <span class="material-symbols-outlined text-white text-[16px]">smart_toy</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm text-gray-900 dark:text-gray-100 mb-1">OpenManus</div>
+                        <div class="prose prose-slate dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 leading-relaxed message-content">
+                            ${initialText || '<span class="loading-dots">正在思考</span>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (role === 'user') {
+            messageDiv.innerHTML = `
+                <div class="flex items-start gap-3 justify-end">
+                    <div class="flex-1 min-w-0 max-w-[85%]">
+                        <div class="message-user bg-primary text-white">
+                            ${escapeHtml(initialText)}
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (role === 'error') {
+            messageDiv.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="flex-shrink-0 w-8 h-8 rounded-full bg-red-500 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-white text-[16px]">error</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm text-red-600 dark:text-red-400 mb-1">错误</div>
+                        <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
+                            ${escapeHtml(initialText)}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        chatContainer.appendChild(messageDiv);
+
+        // 保存元素引用
+        if (state.messageBuffer[messageId]) {
+            state.messageBuffer[messageId].element = messageDiv;
+        }
+
+        // 滚动到底部
+        scrollToBottom();
+    }
+
+    function updateMessageContent(messageId, text) {
+        const msgData = state.messageBuffer[messageId];
+        if (!msgData || !msgData.element) return;
+
+        const contentDiv = msgData.element.querySelector('.message-content');
+        if (!contentDiv) return;
+
+        // 渲染 Markdown
+        contentDiv.innerHTML = renderMarkdown(text);
+
+        // 滚动到底部
+        scrollToBottom();
+    }
+
+    function appendToChat(role, text) {
+        // 直接添加一条完整消息
+        const messageId = generateId();
+        state.messageBuffer[messageId] = {
+            role: role,
+            text: text,
+            element: null
+        };
+
+        createMessageElement(messageId, role, text);
+
+        // 滚动到底部
+        scrollToBottom();
+    }
+
+    function scrollToBottom() {
+        const scrollArea = document.getElementById('chat-scroll-area');
+        if (scrollArea) {
+            scrollArea.scrollTop = scrollArea.scrollHeight;
+        }
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function renderMarkdown(text) {
+        if (!text) return '<span class="loading-dots">正在思考</span>';
+
+        // 使用 marked.js 解析 Markdown
+        if (window.marked && typeof window.marked.parse === 'function') {
+            try {
+                return window.marked.parse(text);
+            } catch (e) {
+                console.warn('[Markdown] 解析失败:', e);
+                return escapeHtml(text).replace(/\n/g, '<br>');
+            }
+        }
+
+        // 降级：简单的文本格式化
+        return escapeHtml(text)
+            .replace(/\n/g, '<br>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/`(.*?)`/g, '<code>$1</code>');
+    }
+
+    function handleToolEvent(payload) {
+        console.log('[工具调用]', payload);
+    }
+
+    function handlePhasesUpdate(data) {
+        console.log('[阶段更新]', data.phases);
+    }
+
+    function updateRunButton(isRunning) {
+        const runBtn = document.getElementById('runStream');
+        if (!runBtn) return;
+
+        const iconSend = runBtn.querySelector('.icon-send-arrow');
+        const iconStop = runBtn.querySelector('.icon-stop-square');
+
+        if (isRunning) {
+            iconSend?.classList.add('hidden');
+            iconStop?.classList.remove('hidden');
+        } else {
+            iconSend?.classList.remove('hidden');
+            iconStop?.classList.add('hidden');
+        }
+    }
+
+    // ========================
+    // 初始化
+    // ========================
+
+    function init() {
+        console.log('[OpenManus] 初始化');
+
+        initTheme();
+        initModeSwitcher();
+        initSessions();
+        initSidebar();
+        initSettings();
+        initFileUpload();
+        initTaskRunner();
+
+        console.log('[OpenManus] 初始化完成');
+    }
+
+    // DOM 加载完成后初始化
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+})();
