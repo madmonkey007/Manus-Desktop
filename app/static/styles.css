@@ -190,46 +190,262 @@ body {
 
 /* Session List Items (左侧历史记录) */
 .session-item {
-    padding: 10px 14px;
-    margin: 2px 0;
-    border-radius: 10px;
+    position: relative;
+    padding: 8px 12px;
+    margin: 4px 0;
+    border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
     align-items: center;
-    font-size: 14px;
-    color: #64748b;
-    background: transparent;
-    border: 1px solid transparent;
+    gap: 10px;
+    font-size: 13px;
+    color: #9ca3af;
+    background: #f3f4f6;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+    z-index: 1;
+    min-height: 40px;
+}
+
+.dark .session-item {
+    background: #374151;
+    color: #9ca3af;
 }
 
 .session-item:hover {
-    background: rgba(0, 0, 0, 0.04);
-    color: #0f172a;
+    background: #e5e7eb;
+    color: #6b7280;
 }
 
 .dark .session-item:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #f1f5f9;
+    color: #9ca3af;
 }
 
 .session-item.active {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(147, 51, 234, 0.1) 100%);
-    color: #3b82f6;
-    border-color: rgba(59, 130, 246, 0.2);
-    font-weight: 500;
+    background: #e5e7eb;
+    color: #6b7280;
 }
 
 .dark .session-item.active {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(147, 51, 234, 0.2) 100%);
-    color: #60a5fa;
-    border-color: rgba(96, 165, 250, 0.3);
+    background: rgba(255, 255, 255, 0.1);
+    color: #9ca3af;
 }
 
 .session-item span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Session Item Icon */
+.session-item-icon {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: #9ca3af;
+    transition: all 0.25s;
+}
+
+.session-item:hover .session-item-icon {
+    color: #6b7280;
+}
+
+.session-item.active .session-item-icon {
+    color: #6b7280;
+}
+
+/* Session Item Content */
+.session-item-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.session-item-title {
+    font-weight: 500;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 180px; /* 约18个中文字符的宽度 */
+}
+
+.session-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.dark .session-item-meta {
+    color: #9ca3af;
+}
+
+.session-item-time {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.session-item-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.session-item-status.completed {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.session-item-status.running {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.session-item-status.pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+/* Session Item Actions */
+.session-item-actions {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.session-item:hover .session-item-actions {
+    opacity: 1;
+}
+
+.session-item-action {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: #9ca3af;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    font-size: 16px;
+}
+
+.dark .session-item-action {
+    background: transparent;
+    color: #9ca3af;
+}
+
+.session-item-action:hover {
+    background: transparent;
+    color: #6b7280;
+    transform: none;
+}
+
+.dark .session-item-action:hover {
+    background: transparent;
+    color: #6b7280;
+}
+
+.session-item-action.delete:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+/* Session Item Dropdown Menu */
+.session-item-dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 4px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e2e8f0;
+    z-index: 9999;
+    min-width: 120px;
+    overflow: hidden;
+    display: none;
+}
+
+.dark .session-item-dropdown {
+    background: #1f2937;
+    border-color: #374151;
+}
+
+.session-item-dropdown.show {
+    display: block;
+}
+
+.session-item-dropdown-item {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #64748b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s;
+}
+
+.dark .session-item-dropdown-item {
+    color: #d1d5db;
+}
+
+.session-item-dropdown-item:hover {
+    background: #f3f4f6;
+    color: #334155;
+}
+
+.dark .session-item-dropdown-item:hover {
+    background: #374151;
+}
+
+.session-item-dropdown-item.danger {
+    color: #dc2626;
+}
+
+.session-item-dropdown-item.danger:hover {
+    background: #fee2e2;
+}
+
+/* Pinned Session */
+.session-item.pinned {
+    border-color: #fbbf24;
+    background: linear-gradient(135deg, #fefce8 0%, #fef3c7 100%);
+}
+
+.dark .session-item.pinned {
+    border-color: #fbbf24;
+}
+
+.session-item.pinned .session-item-icon {
+    color: #d97706;
 }
 
 /* Message Styles (for compatibility with manus.js) */
@@ -1030,5 +1246,24 @@ body {
 }
 
 .dark .file-path {
+    color: #9ca3af;
+}
+
+/* Session Group Header */
+.session-group-header {
+    padding: 8px 12px 4px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: none;
+    letter-spacing: 0;
+    display: block;
+}
+
+.session-group-header::before {
+    display: none;
+}
+
+.dark .session-group-header {
     color: #9ca3af;
 }

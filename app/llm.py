@@ -774,6 +774,10 @@ class LLM:
                     choice = chunk.choices[0]
                     delta = choice.delta
 
+                    # Log finish_reason if present
+                    if hasattr(choice, 'finish_reason') and choice.finish_reason:
+                        logger.warning(f"[LLM] Chunk {chunk_count}: finish_reason={choice.finish_reason}")
+
                     # Handle Content
                     if delta.content:
                         content_accumulator += delta.content
@@ -811,7 +815,7 @@ class LLM:
                 logger.error(f"[LLM] Streaming cancelled after {chunk_count} chunks")
                 raise
             except Exception as e:
-                logger.error(f"[LLM] Streaming error after {chunk_count} chunks: {e}")
+                logger.error(f"[LLM] Streaming error after {chunk_count} chunks: {type(e).__name__}: {e}")
                 raise
 
             logger.info(f"[LLM] Streaming completed: {chunk_count} chunks, content_len={len(content_accumulator)}, tool_calls={len(tool_calls_accumulator)}")
