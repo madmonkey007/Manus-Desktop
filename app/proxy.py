@@ -611,7 +611,8 @@ async def manus_run_sse(prompt: str, sid: str = "default", mode: str = "direct")
     monitor.start()
 
     # 根据模式调整prompt
-    if mode == "planning":
+    # 'planning' 和 'build' 都使用 planning 模式（构建项目需要规划）
+    if mode in ["planning", "build"]:
         # 在planning模式下，添加明确的指令要求agent使用planning_with_files工具
         enhanced_prompt = f"""请先使用 planning_with_files 工具制定详细的执行计划，然后逐步执行。
 
@@ -684,12 +685,28 @@ async def manus_run_sse(prompt: str, sid: str = "default", mode: str = "direct")
             run_task = asyncio.create_task(
                 agent.run(enhanced_prompt, on_token=on_token)
             )
+            # ✅ 修复：首次等待给LLM足够时间返回第一个token
+            initial_timeout = 30  # 首次等待30秒
+
             while True:
                 try:
-                    await asyncio.wait_for(run_task, timeout=1.0)
+                    await asyncio.wait_for(run_task, timeout=initial_timeout)
+                    logger.info(
+                        f"[RUNNER] agent.run() completed naturally. "
+                        f"task.done()={run_task.done()}, "
+                        f"task.cancelled()={run_task.cancelled()}"
+                    )
                     break
                 except asyncio.TimeoutError:
-                    if time.time() - last_activity > idle_timeout:
+                    initial_timeout = 1.0  # 后续等待改回1秒
+                    idle_time = time.time() - last_activity
+                    logger.info(
+                        f"[RUNNER] asyncio.wait_for timeout, "
+                        f"idle_time={idle_time:.2f}s, "
+                        f"task.done()={run_task.done()}, "
+                        f"last_activity={last_activity}, current_time={time.time()}"
+                    )
+                    if idle_time > idle_timeout:
                         run_task.cancel()
                         queue.put_nowait(
                             {

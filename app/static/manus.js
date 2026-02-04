@@ -1,3 +1,5 @@
+// ✅ MANUS.JS LOADED - Version with build mode fix
+console.log('🔥 manus.js loaded - build mode recognition fix applied')
 const el = (sel, root = document) => root.querySelector(sel)
 const els = (sel, root = document) => Array.from(root.querySelectorAll(sel))
 
@@ -1442,20 +1444,40 @@ function bindUI() {
     };
   }
 
-  // Tab Switching Logic
-  els('.tab-btn').forEach(btn => {
-    btn.onclick = () => {
-      // Remove active class from all tabs
-      els('.tab-btn').forEach(b => b.classList.remove('active'));
-      els('.tab-pane').forEach(p => p.classList.remove('active'));
+  const vmPanel = el('#vm-panel')
+  const closeVmPanel = el('#close-vm-panel')
+  const openVmPanel = () => {
+    if (!vmPanel) return
+    vmPanel.classList.remove('w-0')
+    vmPanel.classList.remove('hidden')
+  }
+  const hideVmPanel = () => {
+    if (!vmPanel) return
+    vmPanel.classList.add('w-0')
+    vmPanel.classList.remove('expanded')
+    vmPanel.style.width = ''
+  }
+  if (closeVmPanel) closeVmPanel.onclick = hideVmPanel
 
-      // Add active class to clicked tab
-      btn.classList.add('active');
-      const tabId = btn.getAttribute('data-tab');
-      const pane = el(`#tab-${tabId}`);
-      if (pane) pane.classList.add('active');
-    };
-  });
+  // Tab Switching Logic
+  const setActiveTab = (tabId) => {
+    openVmPanel()
+    els('.tab-btn').forEach(b => {
+      const active = b.getAttribute('data-tab') === tabId
+      b.classList.toggle('active', active)
+    })
+    els('.tab-pane').forEach(p => {
+      const active = p.id === `tab-${tabId}`
+      p.classList.toggle('active', active)
+      p.classList.toggle('hidden', !active)
+    })
+  }
+  els('.tab-btn').forEach(btn => {
+    btn.onclick = () => setActiveTab(btn.getAttribute('data-tab'))
+  })
+  const initialPane = el('.tab-pane.active')
+  const initialTab = initialPane ? initialPane.id.replace('tab-', '') : 'editor'
+  setActiveTab(initialTab)
 
   // VNC Toggle Logic
   const btnVNC = el('#vnc-connect');
@@ -1883,11 +1905,13 @@ function bindUI() {
 
   if (modeText) {
     const initial = modeText.textContent.trim().toLowerCase()
-    if (initial === 'plan' || initial === 'planning') {
+    // ✅ 修复：'build' 对应 planning 模式（因为构建项目需要规划）
+    if (initial === 'plan' || initial === 'planning' || initial === 'build') {
       state.agentMode = 'planning'
     } else {
       state.agentMode = 'direct'
     }
+    console.log('Initial agent mode:', state.agentMode, '(from text:', initial + ')')
   }
 
   const modelSelect = el('#model')

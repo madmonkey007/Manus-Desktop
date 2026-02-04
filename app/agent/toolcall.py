@@ -139,8 +139,10 @@ class ToolCallAgent(ReActAgent):
 
             # For 'auto' mode, continue with content if no commands but content exists
             if self.tool_choices == ToolChoice.AUTO and not self.tool_calls:
+                logger.info(f"[THINK] AUTO mode, no tool_calls. content length={len(content)}, content={content[:100]}...")
                 return bool(content)
 
+            logger.info(f"[THINK] Has tool_calls={bool(self.tool_calls)}, count={len(self.tool_calls) if self.tool_calls else 0}")
             return bool(self.tool_calls)
         except Exception as e:
             logger.error(f"🚨 Oops! The {self.name}'s thinking process hit a snag: {e}")

@@ -1,6 +1,9 @@
+import asyncio
 import math
+import time
 from typing import Callable, Dict, List, Optional, Union
 
+import httpx
 import tiktoken
 from openai import (APIError, AsyncAzureOpenAI, AsyncOpenAI,
                     AuthenticationError, OpenAIError, RateLimitError)
@@ -208,7 +211,14 @@ class LLM:
             elif self.api_type == "aws":
                 self.client = BedrockClient()
             else:
-                self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+                # Set explicit timeout to avoid streaming being cancelled
+                # Use a very long timeout for streaming (600 seconds = 10 minutes)
+                timeout = httpx.Timeout(600.0, connect=60.0)
+                self.client = AsyncOpenAI(
+                    api_key=self.api_key,
+                    base_url=self.base_url,
+                    timeout=timeout
+                )
 
             self.token_counter = TokenCounter(self.tokenizer)
 
@@ -739,51 +749,72 @@ class LLM:
                 return response.choices[0].message
 
             # Handle streaming
-            response = await self.client.chat.completions.create(**params)
+            logger.info("[LLM] Starting streaming request...")
+            try:
+                response = await self.client.chat.completions.create(**params)
+            except Exception as e:
+                logger.error(f"[LLM] Failed to create streaming request: {e}")
+                raise
 
             content_accumulator = ""
             tool_calls_accumulator = []
+            chunk_count = 0
+            last_log_time = time.time()
 
-            async for chunk in response:
-                if not chunk.choices:
-                    continue
+            try:
+                async for chunk in response:
+                    chunk_count += 1
+                    current_time = time.time()
+                    if chunk_count % 50 == 0 or (current_time - last_log_time) > 10:
+                        logger.info(f"[LLM] Streaming progress: {chunk_count} chunks received")
+                        last_log_time = current_time
+                    if not chunk.choices:
+                        continue
 
-                choice = chunk.choices[0]
-                delta = choice.delta
+                    choice = chunk.choices[0]
+                    delta = choice.delta
 
-                # Handle Content
-                if delta.content:
-                    content_accumulator += delta.content
-                    if on_token:
-                        on_token(delta.content)
+                    # Handle Content
+                    if delta.content:
+                        content_accumulator += delta.content
+                        if on_token:
+                            on_token(delta.content)
 
-                # Handle Tool Calls
-                if delta.tool_calls:
-                    for tool_call_chunk in delta.tool_calls:
-                        index = tool_call_chunk.index
+                    # Handle Tool Calls
+                    if delta.tool_calls:
+                        for tool_call_chunk in delta.tool_calls:
+                            index = tool_call_chunk.index
 
-                        # Ensure list is long enough
-                        while len(tool_calls_accumulator) <= index:
-                            tool_calls_accumulator.append(
-                                {
-                                    "id": "",
-                                    "type": "function",
-                                    "function": {"name": "", "arguments": ""},
-                                }
-                            )
+                            # Ensure list is long enough
+                            while len(tool_calls_accumulator) <= index:
+                                tool_calls_accumulator.append(
+                                    {
+                                        "id": "",
+                                        "type": "function",
+                                        "function": {"name": "", "arguments": ""},
+                                    }
+                                )
 
-                        tc = tool_calls_accumulator[index]
+                            tc = tool_calls_accumulator[index]
 
-                        if tool_call_chunk.id:
-                            tc["id"] += tool_call_chunk.id
+                            if tool_call_chunk.id:
+                                tc["id"] += tool_call_chunk.id
 
-                        if tool_call_chunk.function:
-                            if tool_call_chunk.function.name:
-                                tc["function"]["name"] += tool_call_chunk.function.name
-                            if tool_call_chunk.function.arguments:
-                                tc["function"][
-                                    "arguments"
-                                ] += tool_call_chunk.function.arguments
+                            if tool_call_chunk.function:
+                                if tool_call_chunk.function.name:
+                                    tc["function"]["name"] += tool_call_chunk.function.name
+                                if tool_call_chunk.function.arguments:
+                                    tc["function"][
+                                        "arguments"
+                                    ] += tool_call_chunk.function.arguments
+            except asyncio.CancelledError:
+                logger.error(f"[LLM] Streaming cancelled after {chunk_count} chunks")
+                raise
+            except Exception as e:
+                logger.error(f"[LLM] Streaming error after {chunk_count} chunks: {e}")
+                raise
+
+            logger.info(f"[LLM] Streaming completed: {chunk_count} chunks, content_len={len(content_accumulator)}, tool_calls={len(tool_calls_accumulator)}")
 
             # Reconstruct ChatCompletionMessage
             final_tool_calls = []
