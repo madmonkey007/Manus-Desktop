@@ -44,5 +44,5 @@ pillow~=10.4.0
 # browsergym triggers torch/cuda download which is 2GB+ and fails on bad network
 # Replacing with lighter alternative or removing if not strictly needed for core function
 # browsergym~=0.13.3
-playwright~=1.51.0
-browser-use~=0.1.40
+playwright~=1.58.0
+browser-use~=0.11.12
