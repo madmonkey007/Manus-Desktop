@@ -18,7 +18,14 @@ daytona_config = DaytonaConfig(
     server_url=daytona_settings.daytona_server_url,
     target=daytona_settings.daytona_target,
 )
-daytona = Daytona(daytona_config)
+
+# Only initialize Daytona client if API key is provided
+daytona = None
+if daytona_settings.daytona_api_key and daytona_settings.daytona_api_key.strip():
+    daytona = Daytona(daytona_config)
+    logger.info("Daytona client initialized in tool_base")
+else:
+    logger.warning("Daytona client not initialized in tool_base - no API key provided")
 
 
 @dataclass
@@ -102,6 +109,10 @@ class SandboxToolsBase(BaseTool):
             ):
                 logger.info(f"Sandbox is in {self._sandbox.state} state. Starting...")
                 try:
+                    if daytona is None:
+                        logger.warning("Cannot start sandbox - Daytona client not initialized (no API key)")
+                        raise RuntimeError("Daytona client not available. Please configure an API key.")
+
                     daytona.start(self._sandbox)
                     # Wait a moment for the sandbox to initialize
                     # sleep(5)

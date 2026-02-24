@@ -15,34 +15,32 @@ from app.utils.logger import logger
 
 # load_dotenv()
 daytona_settings = config.daytona
-logger.info("Initializing Daytona sandbox configuration")
-daytona_config = DaytonaConfig(
-    api_key=daytona_settings.daytona_api_key,
-    server_url=daytona_settings.daytona_server_url,
-    target=daytona_settings.daytona_target,
-)
+daytona = None  # Initialize as None
 
-if daytona_config.api_key:
+# Only initialize Daytona if API key is provided
+if daytona_settings.daytona_api_key:
+    logger.info("Initializing Daytona sandbox configuration")
+    daytona_config = DaytonaConfig(
+        api_key=daytona_settings.daytona_api_key,
+        server_url=daytona_settings.daytona_server_url,
+        target=daytona_settings.daytona_target,
+    )
+
     logger.info("Daytona API key configured successfully")
-else:
-    logger.warning("No Daytona API key found in environment variables")
-
-if daytona_config.server_url:
     logger.info(f"Daytona server URL set to: {daytona_config.server_url}")
-else:
-    logger.warning("No Daytona server URL found in environment variables")
-
-if daytona_config.target:
     logger.info(f"Daytona target set to: {daytona_config.target}")
-else:
-    logger.warning("No Daytona target found in environment variables")
 
-daytona = Daytona(daytona_config)
-logger.info("Daytona client initialized")
+    daytona = Daytona(daytona_config)
+    logger.info("Daytona client initialized")
+else:
+    logger.warning("Daytona is disabled - no API key configured")
 
 
 async def get_or_start_sandbox(sandbox_id: str):
     """Retrieve a sandbox by ID, check its state, and start it if needed."""
+
+    if not daytona:
+        raise RuntimeError("Daytona is not configured. Please set daytona_api_key in config.")
 
     logger.info(f"Getting or starting sandbox with ID: {sandbox_id}")
 
@@ -101,6 +99,9 @@ def start_supervisord_session(sandbox: Sandbox):
 def create_sandbox(password: str, project_id: str = None):
     """Create a new sandbox with all required services configured and running."""
 
+    if not daytona:
+        raise RuntimeError("Daytona is not configured. Please set daytona_api_key in config.")
+
     logger.info("Creating new Daytona sandbox environment")
     logger.info("Configuring sandbox with browser-use image and environment variables")
 
@@ -148,6 +149,9 @@ def create_sandbox(password: str, project_id: str = None):
 
 async def delete_sandbox(sandbox_id: str):
     """Delete a sandbox by its ID."""
+    if not daytona:
+        raise RuntimeError("Daytona is not configured. Please set daytona_api_key in config.")
+
     logger.info(f"Deleting sandbox with ID: {sandbox_id}")
 
     try:
