@@ -2,26 +2,26 @@
   <img src="assets/logo.jpg" width="200"/>
 </p>
 
-English | [中文](README_zh.md) | [한국어](README_ko.md) | [日本語](README_ja.md)
+[English](README.md) | [中文](README_zh.md) | [한국어](README_ko.md) | [日本語](README_ja.md)
 
-[![GitHub stars](https://img.shields.io/github/stars/FoundationAgents/OpenManus?style=social)](https://github.com/FoundationAgents/OpenManus/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/madmonkey007/Manus-Desktop?style=social)](https://github.com/madmonkey007/Manus-Desktop/stargazers)
 &ensp;
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) &ensp;
-[![Discord Follow](https://dcbadge.vercel.app/api/server/DYn29wFk9z?style=flat)](https://discord.gg/DYn29wFk9z)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+&ensp;
 [![Demo](https://img.shields.io/badge/Demo-Hugging%20Face-yellow)](https://huggingface.co/spaces/lyh-917/OpenManusDemo)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.15186407.svg)](https://doi.org/10.5281/zenodo.15186407)
 
-# 👋 OpenManus
+# 👋 OpenManus Desktop
 
-Manus is incredible, but OpenManus can achieve any idea without an *Invite Code* 🛫!
+**Manus is incredible, but OpenManus can achieve any idea without an *Invite Code* 🛫!**
 
-Our team members [@Xinbin Liang](https://github.com/mannaandpoem) and [@Jinyu Xiang](https://github.com/XiangJinyu) (core authors), along with [@Zhaoyang Yu](https://github.com/MoshiQAQ), [@Jiayi Zhang](https://github.com/didiforgithub), and [@Sirui Hong](https://github.com/stellaHSR), we are from [@MetaGPT](https://github.com/geekan/MetaGPT). The prototype is launched within 3 hours and we are keeping building!
+This is a desktop-focused fork of [OpenManus](https://github.com/FoundationAgents/OpenManus), an open-source AI agent framework maintained by [@madmonkey007](https://github.com/madmonkey007).
 
-It's a simple implementation, so we welcome any suggestions, contributions, and feedback!
+## About the Original Project
 
-Enjoy your own agent with OpenManus!
+OpenManus was created by [@Xinbin Liang](https://github.com/mannaandpoem) and [@Jinyu Xiang](https://github.com/XiangJinyu) (core authors), along with [@Zhaoyang Yu](https://github.com/MoshiQAQ), [@Jiayi Zhang](https://github.com/didiforgithub), and [@Sirui Hong](https://github.com/stellaHSR) from the [@MetaGPT](https://github.com/geekan/MetaGPT) community. The prototype was launched within 3 hours and continues to evolve!
 
-We're also excited to introduce [OpenManus-RL](https://github.com/OpenManus/OpenManus-RL), an open-source project dedicated to reinforcement learning (RL)- based (such as GRPO) tuning methods for LLM agents, developed collaboratively by researchers from UIUC and OpenManus.
+We're also excited to introduce [OpenManus-RL](https://github.com/OpenManus/OpenManus-RL), an open-source project dedicated to reinforcement learning (RL)-based (such as GRPO) tuning methods for LLM agents, developed collaboratively by researchers from UIUC and OpenManus.
 
 ## Project Demo
 
@@ -43,8 +43,8 @@ conda activate open_manus
 2. Clone the repository:
 
 ```bash
-git clone https://github.com/FoundationAgents/OpenManus.git
-cd OpenManus
+git clone https://github.com/madmonkey007/Manus-Desktop.git
+cd Manus-Desktop
 ```
 
 3. Install dependencies:
@@ -64,8 +64,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 2. Clone the repository:
 
 ```bash
-git clone https://github.com/FoundationAgents/OpenManus.git
-cd OpenManus
+git clone https://github.com/madmonkey007/Manus-Desktop.git
+cd Manus-Desktop
 ```
 
 3. Create a new virtual environment and activate it:
@@ -165,7 +165,7 @@ Join our networking group on Feishu and share your experience with other develop
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=FoundationAgents/OpenManus&type=Date)](https://star-history.com/#FoundationAgents/OpenManus&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=madmonkey007/Manus-Desktop&type=Date)](https://star-history.com/#madmonkey007/Manus-Desktop&Date)
 
 ## Sponsors
 Thanks to [PPIO](https://ppinfra.com/user/register?invited_by=OCPKCN&utm_source=github_openmanus&utm_medium=github_readme&utm_campaign=link) for computing source support.
